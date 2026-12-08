@@ -2067,3 +2067,150 @@ input {
 .marca-revisar { color: #965a00; font-weight: 700; font-size: 12px; }
 .marca-falta { color: var(--naranja); font-weight: 800; }
 .tabla-reporte tr.fila-falta td { background: var(--rojo-suave, #fdecec) !important; }
+
+/* ---------- Perfil del colaborador: mini dashboard, calendario y detalle ---------- */
+.perfil-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 4px 0 4px;
+}
+.perfil-kpi {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 14px;
+  padding: 14px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.perfil-kpi-valor { font-family: 'Manrope', sans-serif; font-size: 26px; font-weight: 800; color: #1c1c1c; line-height: 1.1; }
+.perfil-kpi-label { font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: 0.04em; }
+.perfil-kpi.kpi-amarillo .perfil-kpi-valor { color: #b98500; }
+.perfil-kpi.kpi-rojo .perfil-kpi-valor { color: var(--naranja); }
+.perfil-kpis-nota { font-size: 12px; color: #999; margin: 0 0 16px; text-align: right; }
+
+.calendario-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 4px;
+}
+.calendario-head h2 { margin: 0; font-size: 17px; }
+.cal-nav {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid #e3e3e3;
+  background: #fff;
+  font-size: 22px; line-height: 1;
+  cursor: pointer;
+  color: #1c1c1c;
+}
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  max-width: 460px;
+  margin: 0 auto;
+}
+.cal-dia-nombre { text-align: center; font-size: 12px; color: #999; font-weight: 700; padding-bottom: 2px; }
+.cal-dia {
+  position: relative;
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  color: #bbb;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.cal-dia.estado-a-tiempo { background: #e3f4ea; color: #157a3d; }
+.cal-dia.estado-retardo { background: #fff1c4; color: #8a6200; }
+.cal-dia.estado-falta { background: #fde3e3; color: var(--naranja); }
+.cal-dia.estado-pendiente { color: #1c1c1c; }
+.cal-dia.estado-nada { color: #c9c9c9; }
+.cal-dia.es-hoy { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.cal-dia.elegido { box-shadow: 0 0 0 2.5px #1c1c1c; }
+.cal-dia.estado-pendiente.elegido, .cal-dia.estado-nada.elegido { background: #1c1c1c; color: #fff; }
+.cal-marca {
+  position: absolute; top: 3px; right: 3px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #f08c00; border: 1.5px solid #fff;
+}
+.cal-leyenda {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
+  margin-top: 14px; font-size: 12px; color: #666;
+}
+.cal-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.punto.a-tiempo { background: #8fd3a9; }
+.punto.retardo { background: #ffd34d; }
+.punto.falta { background: #f3a1a1; }
+.punto.revisar { background: #f08c00; }
+
+.badge-retardo { background: #fff1c4; color: #8a6200; }
+.badge-falta { background: #fde3e3; color: var(--naranja); }
+
+.dia-fila {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid #f0f0f0;
+}
+.dia-fila-nombre { display: inline-flex; align-items: center; gap: 8px; color: #555; font-weight: 600; }
+.dia-fila-nombre i { font-size: 18px; color: #999; }
+.dia-fila-valor { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.dia-fila-valor .hora-registro { font-weight: 700; font-size: 16px; color: #1c1c1c; }
+.dia-fila-valor .enlace-ubicacion { font-size: 12px; }
+.hora-registro.vacia { color: #bbb !important; }
+.dia-total { display: flex; justify-content: space-between; padding: 12px 0 2px; }
+.dia-total strong { font-size: 18px; }
+.dia-total small { font-weight: 600; color: #157a3d; }
+.dia-avisos {
+  margin: 10px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: #fff4e0; color: #8a4b00; font-size: 13px;
+  display: flex; gap: 6px; align-items: center;
+}
+
+.opciones-perfil {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 14px;
+  margin: 0 0 40px;
+}
+.opciones-perfil summary {
+  cursor: pointer;
+  padding: 14px 18px;
+  font-weight: 700;
+  color: #666;
+  list-style: none;
+  display: flex; align-items: center; gap: 8px;
+}
+.opciones-perfil summary::-webkit-details-marker { display: none; }
+.opciones-perfil summary::after { content: '›'; margin-left: auto; font-size: 20px; transition: transform .2s; }
+.opciones-perfil[open] summary::after { transform: rotate(90deg); }
+.opciones-cuerpo { padding: 0 18px 18px; border-top: 1px solid #f0f0f0; }
+.opciones-cuerpo h3 { font-size: 15px; margin: 18px 0 4px; }
+.opciones-cuerpo .fila-sucursal-empleado { padding-top: 14px; }
+.texto-ayuda { font-size: 13px; color: #888; margin: 0 0 10px; }
+.form-correccion-compacto { margin: 0; }
+.fila-correccion { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: center; }
+.fila-correccion select, .fila-correccion input { margin: 0; }
+
+@media (max-width: 640px) {
+  .perfil-kpi-valor { font-size: 21px; }
+  .perfil-kpi-label { font-size: 10px; }
+  .perfil-kpis { gap: 6px; }
+  .fila-correccion { grid-template-columns: 1fr 1fr; }
+}
+
+.perfil-kpis ~ .inicio-panel, .perfil-kpis ~ .opciones-perfil { margin-top: 14px; }
+.fila-correccion > * { min-width: 0; width: 100%; box-sizing: border-box; }
+
+.perfil-grid { display: grid; gap: 14px; margin-top: 14px; }
+.perfil-grid > .inicio-panel { margin: 0 !important; }
+@media (min-width: 900px) {
+  .perfil-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
+  .calendario { max-width: 380px; }
+}

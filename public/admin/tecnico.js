@@ -23,14 +23,8 @@ async function iniciar() {
 
   configEmpresa = await obtenerConfiguracionEmpresa();
 
-  const inputFechaHistorial = document.getElementById('filtro-fecha-historial');
-  inputFechaHistorial.value = formatoFechaISOLocal(fechaHistorialSeleccionada);
-  inputFechaHistorial.addEventListener('change', () => {
-    if (!inputFechaHistorial.value) return;
-    const [anio, mes, dia] = inputFechaHistorial.value.split('-').map(Number);
-    fechaHistorialSeleccionada = new Date(anio, mes - 1, dia);
-    cargarHistorial();
-  });
+  document.getElementById('cal-anterior').addEventListener('click', () => moverMes(-1));
+  document.getElementById('cal-siguiente').addEventListener('click', () => moverMes(1));
 
   document.getElementById('btn-solicitar-ubicacion').addEventListener('click', solicitarUbicacionAhora);
   document.getElementById('btn-alternar-activo').addEventListener('click', alternarActivo);
@@ -40,7 +34,7 @@ async function iniciar() {
 
   await cargarInfoTecnico();
   if (tecnicoInfo) configEmpresa = horarioDe(tecnicoInfo);
-  await cargarHistorial();
+  await cargarMes();
   await cargarUbicacionActual();
   setInterval(cargarUbicacionActual, 30 * 1000);
 }
@@ -173,29 +167,165 @@ async function solicitarUbicacionAhora() {
   }
 }
 
-async function cargarHistorial() {
-  const { inicio, fin } = limitesDelDiaLocal(fechaHistorialSeleccionada);
+// ---------- Mini dashboard + calendario del mes ----------
+
+let mesVisible = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let diaElegido = formatoFechaISOLocal(new Date());
+let diasDelMes = {};
+
+function moverMes(delta) {
+  mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + delta, 1);
+  const hoy = new Date();
+  diaElegido = mesVisible.getFullYear() === hoy.getFullYear() && mesVisible.getMonth() === hoy.getMonth()
+    ? formatoFechaISOLocal(hoy)
+    : null;
+  cargarMes();
+}
+
+// Estado de un dia: a-tiempo, retardo, falta, pendiente (hoy sin entrada), descanso o nada.
+async function cargarMes() {
+  const inicio = new Date(mesVisible);
+  const fin = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
   const registros = await obtenerRegistrosEnRango([tecnicoId], inicio, fin);
   const porDia = agruparPorDia(registros);
-  const claves = Object.keys(porDia).sort();
-  const horasJornada = configEmpresa ? configEmpresa.horas_jornada : 8;
+  const hoyClave = formatoFechaISOLocal(new Date());
 
-  const filas = claves.map((clave) => {
-    const resumen = calcularResumenDia(porDia[clave], horasJornada);
-    const [anio, mes, dia] = clave.split('-').map(Number);
-    return {
-      fecha: new Date(anio, mes - 1, dia),
-      entrada: resumen.entrada,
-      inicioComida: resumen.inicioComida,
-      finComida: resumen.finComida,
-      salida: resumen.salida,
-      horasTrabajadas: resumen.horasTrabajadas,
-      horasExtra: resumen.horasExtra,
-    };
+  const primeraClave = Object.keys(porDia).sort()[0];
+  const inicioPersona = new Date(Math.min(
+    tecnicoInfo && tecnicoInfo.creado_en ? new Date(tecnicoInfo.creado_en).getTime() : Infinity,
+    primeraClave ? new Date(primeraClave + 'T00:00:00').getTime() : Infinity
+  ));
+  inicioPersona.setHours(0, 0, 0, 0);
+
+  diasDelMes = {};
+  const totales = { asistencias: 0, retardos: 0, faltas: 0, horas: 0, laborables: 0 };
+
+  for (let dia = new Date(inicio); dia < fin; dia.setDate(dia.getDate() + 1)) {
+    const clave = formatoFechaISOLocal(dia);
+    const lista = porDia[clave];
+    let estado = 'nada';
+    let resumen = null;
+    let revisar = false;
+
+    if (lista) {
+      const entradaReg = lista.find((r) => r.tipo === 'entrada');
+      const jornada = entradaReg && entradaReg.horas_jornada_turno != null ? Number(entradaReg.horas_jornada_turno) : configEmpresa.horas_jornada;
+      const horaEntrada = (entradaReg && entradaReg.hora_entrada_turno) || configEmpresa.hora_entrada;
+      resumen = calcularResumenDia(lista, jornada);
+      const tarde = resumen.entrada && esEntradaConRetardo(resumen.entrada.ts_servidor, horaEntrada);
+      estado = tarde ? 'retardo' : 'a-tiempo';
+      revisar = lista.some((r) => r.fuera_sucursal || r.sin_internet || r.por_revisar);
+      totales.asistencias += 1;
+      if (tarde) totales.retardos += 1;
+      totales.horas += resumen.horasTrabajadas || 0;
+    } else if (dia.getDay() === 0) {
+      estado = 'descanso';
+    } else if (clave === hoyClave) {
+      estado = 'pendiente';
+    } else if (clave < hoyClave && dia >= inicioPersona) {
+      estado = 'falta';
+      totales.faltas += 1;
+    }
+    if (dia.getDay() !== 0 && clave <= hoyClave && dia >= inicioPersona) totales.laborables += 1;
+    diasDelMes[clave] = { estado, resumen, revisar, registros: lista || [] };
+  }
+
+  const nombreMes = inicio.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+  document.getElementById('cal-titulo').textContent = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
+  document.getElementById('kpi-asistencias').textContent = `${totales.asistencias}/${totales.laborables}`;
+  document.getElementById('kpi-retardos').textContent = totales.retardos;
+  document.getElementById('kpi-faltas').textContent = totales.faltas;
+  document.getElementById('kpi-horas').textContent = Math.round(totales.horas);
+  document.getElementById('kpis-nota').textContent = `Resumen de ${nombreMes}`;
+
+  pintarCalendario();
+  pintarDetalleDia();
+}
+
+function pintarCalendario() {
+  const contenedor = document.getElementById('calendario');
+  const nombres = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  let html = nombres.map((n) => `<div class="cal-dia-nombre">${n}</div>`).join('');
+  const primerDia = (mesVisible.getDay() + 6) % 7; // lunes = 0
+  for (let i = 0; i < primerDia; i++) html += '<div></div>';
+
+  const hoyClave = formatoFechaISOLocal(new Date());
+  for (const [clave, info] of Object.entries(diasDelMes)) {
+    const numero = Number(clave.slice(8));
+    const clases = ['cal-dia', 'estado-' + info.estado];
+    if (clave === hoyClave) clases.push('es-hoy');
+    if (clave === diaElegido) clases.push('elegido');
+    const marca = info.revisar ? '<i class="cal-marca" title="Revisar"></i>' : '';
+    html += `<button type="button" class="${clases.join(' ')}" data-dia="${clave}">${numero}${marca}</button>`;
+  }
+  contenedor.innerHTML = html;
+  contenedor.querySelectorAll('.cal-dia').forEach((boton) => {
+    boton.addEventListener('click', () => {
+      diaElegido = boton.dataset.dia;
+      pintarCalendario();
+      pintarDetalleDia();
+    });
   });
+}
 
-  filas.sort((a, b) => b.fecha - a.fecha);
-  pintarTabla(filas);
+const TEXTO_ESTADO = {
+  'a-tiempo': ['A tiempo', 'badge-activo'],
+  retardo: ['Retardo', 'badge-retardo'],
+  falta: ['Falta', 'badge-falta'],
+  pendiente: ['Aún no llega', 'badge-inactivo'],
+  descanso: ['Descanso', 'badge-inactivo'],
+  nada: ['Sin registros', 'badge-inactivo'],
+};
+
+function pintarDetalleDia() {
+  const titulo = document.getElementById('detalle-dia-titulo');
+  const estadoEl = document.getElementById('detalle-dia-estado');
+  const cuerpo = document.getElementById('detalle-dia');
+  const info = diaElegido && diasDelMes[diaElegido];
+
+  if (!info) {
+    titulo.textContent = 'Elige un día del calendario';
+    estadoEl.textContent = '';
+    estadoEl.className = 'badge';
+    cuerpo.innerHTML = '';
+    return;
+  }
+
+  const [anio, mes, dia] = diaElegido.split('-').map(Number);
+  const fecha = new Date(anio, mes - 1, dia);
+  const texto = fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  titulo.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
+  const [etiqueta, clase] = TEXTO_ESTADO[info.estado];
+  estadoEl.textContent = etiqueta;
+  estadoEl.className = 'badge ' + clase;
+
+  if (!info.resumen) {
+    cuerpo.innerHTML = `<p class="historial-vacio">${info.estado === 'falta' ? 'No checó ese día.' : 'Sin checadas.'}</p>`;
+    return;
+  }
+
+  const r = info.resumen;
+  const avisos = [];
+  for (const reg of info.registros) {
+    if (reg.fuera_sucursal) avisos.push('Checó fuera de su sucursal');
+    if (reg.sin_internet) avisos.push('Checó sin internet');
+    if (reg.por_revisar) avisos.push(reg.por_revisar.replace('Ubicacion simulada', 'GPS falso'));
+  }
+  const fila = (icono, nombre, registro) => `
+    <div class="dia-fila">
+      <span class="dia-fila-nombre"><i class="ti ${icono}" aria-hidden="true"></i>${nombre}</span>
+      <span class="dia-fila-valor">${registro ? celdaConUbicacion(registro) + etiquetaNota(registro) : '<span class="hora-registro vacia">—</span>'}</span>
+    </div>`;
+  cuerpo.innerHTML = `
+    ${fila('ti-login', 'Entrada', r.entrada)}
+    ${r.inicioComida || r.finComida ? fila('ti-tools-kitchen-2', 'Comida', r.inicioComida) + fila('ti-arrow-back-up', 'Regreso', r.finComida) : ''}
+    ${fila('ti-logout', 'Salida', r.salida)}
+    <div class="dia-total">
+      <span>Horas trabajadas</span>
+      <strong>${r.horasTrabajadas != null ? r.horasTrabajadas.toFixed(1) + ' h' : '—'}${r.horasExtra > 0 ? ` <small>(+${r.horasExtra.toFixed(1)} extra)</small>` : ''}</strong>
+    </div>
+    ${avisos.length ? `<p class="dia-avisos"><i class="ti ti-alert-triangle" aria-hidden="true"></i>${[...new Set(avisos)].map(escaparHtml).join(' · ')}</p>` : ''}
+  `;
 }
 
 // Etiqueta chiquita junto a una hora cuando ese registro tiene una nota especial
@@ -205,33 +335,6 @@ function etiquetaNota(registro) {
   if (registro.nota === NOTA_AGREGADO_ADMIN) return ' <span class="etiqueta-informativa">agregado</span>';
   if (registro.nota === NOTA_COMIDA_OMITIDA) return ' <span class="etiqueta-informativa">omitida</span>';
   return '';
-}
-
-function pintarTabla(filas) {
-  const cuerpo = document.getElementById('cuerpo-tabla-tecnico');
-  cuerpo.innerHTML = '';
-
-  if (filas.length === 0) {
-    cuerpo.innerHTML = '<tr><td colspan="7" class="historial-vacio">Sin registros en este periodo</td></tr>';
-    return;
-  }
-
-  const horaEntrada = configEmpresa ? configEmpresa.hora_entrada : null;
-
-  for (const fila of filas) {
-    const tr = document.createElement('tr');
-    const esRetardo = fila.entrada && esEntradaConRetardo(fila.entrada.ts_servidor, horaEntrada);
-    tr.innerHTML = `
-      <td>${formatoFechaCorta(fila.fecha)}</td>
-      <td class="${esRetardo ? 'celda-retardo' : ''}">${celdaConUbicacion(fila.entrada)}${esRetardo ? ' <span class="etiqueta-retardo">retardo</span>' : ''}${etiquetaNota(fila.entrada)}</td>
-      <td>${celdaConUbicacion(fila.inicioComida)}${etiquetaNota(fila.inicioComida)}</td>
-      <td>${celdaConUbicacion(fila.finComida)}${etiquetaNota(fila.finComida)}</td>
-      <td>${celdaConUbicacion(fila.salida)}${etiquetaNota(fila.salida)}</td>
-      <td>${fila.horasTrabajadas != null ? fila.horasTrabajadas.toFixed(1) + ' h' : '-'}</td>
-      <td>${fila.horasExtra > 0 ? fila.horasExtra.toFixed(1) + ' h' : '-'}</td>
-    `;
-    cuerpo.appendChild(tr);
-  }
 }
 
 // ---------- Desactivar / reactivar / eliminar ----------
@@ -338,7 +441,7 @@ async function agregarRegistroCorreccion(evento) {
     mostrarMensajeCorreccion('Registro agregado correctamente.', false);
     document.getElementById('corr-hora').value = '';
 
-    await cargarHistorial();
+    await cargarMes();
     await cargarUbicacionActual();
   } catch (error) {
     mostrarMensajeCorreccion('No se pudo conectar con el servidor. Intenta de nuevo.', true);

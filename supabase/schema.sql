@@ -136,3 +136,28 @@ create policy retardos_select_admin on notificaciones_retardo_enviadas for selec
 -- 1) Crea el usuario en Authentication > Users (correo + contrasena, "Auto Confirm").
 -- 2) Reemplaza el UUID y el nombre y ejecuta:
 -- insert into perfiles (id, nombre, rol) values ('UUID-DEL-USUARIO', 'Administrador', 'admin');
+
+-- ===== Sucursales (Shangai Import) =====
+-- El administrador las agrega desde Configuracion. Cada registro se marca con
+-- la sucursal activa mas cercana cuyo radio contiene su GPS.
+create table sucursales (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  direccion text,
+  lat double precision not null check (lat between -90 and 90),
+  lng double precision not null check (lng between -180 and 180),
+  radio_m integer not null default 150 check (radio_m between 20 and 5000),
+  activa boolean not null default true,
+  creado_en timestamptz not null default now()
+);
+alter table sucursales enable row level security;
+create policy sucursales_select_todos on sucursales for select using (auth.uid() is not null);
+create policy sucursales_admin_insert on sucursales for insert with check (mi_rol() = 'admin');
+create policy sucursales_admin_update on sucursales for update using (mi_rol() = 'admin') with check (mi_rol() = 'admin');
+create policy sucursales_admin_delete on sucursales for delete using (mi_rol() = 'admin');
+
+-- ===== Endurecimiento sugerido por Supabase =====
+alter function public.registros_forzar_hora() set search_path = public;
+alter function public.bloquear_cambios() set search_path = public;
+revoke execute on function public.mi_rol() from anon, public;
+grant execute on function public.mi_rol() to authenticated;

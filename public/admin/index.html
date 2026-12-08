@@ -36,10 +36,14 @@
       </div>
     </div>
 
+    <section class="seccion-sucursales">
+      <div class="grid-sucursales" id="tarjetas-sucursales"></div>
+    </section>
+
     <section class="inicio-panel panel-resumen-dia">
       <div class="inicio-panel-head">
         <div>
-          <h2>Entradas del dia</h2>
+          <h2 id="titulo-resumen">Entradas del dia</h2>
           <p class="subtitulo-panel" id="subtitulo-hora-esperada"></p>
         </div>
         <input type="date" id="fecha-resumen-dia" />
@@ -66,14 +70,14 @@
     <div class="inicio-main-grid">
       <section class="inicio-panel">
         <div class="inicio-panel-head">
-          <h2>Tecnicos</h2>
+          <h2 id="titulo-lista">Empleados</h2>
         </div>
         <div class="panel-body">
           <input
             type="search"
             id="buscador-tecnicos"
             class="input-buscador"
-            placeholder="Buscar tecnico por nombre..."
+            placeholder="Buscar por nombre..."
           />
           <ul id="lista-tecnicos" class="lista-tecnicos"></ul>
         </div>

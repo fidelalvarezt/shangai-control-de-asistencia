@@ -1468,3 +1468,165 @@ input {
 .campo-clave .btn-ver-clave:active {
   background: var(--gris-fondo);
 }
+
+/* ---------- Sucursales en el inicio del admin ---------- */
+
+.seccion-sucursales {
+  margin-bottom: 18px;
+}
+
+.grid-sucursales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.tarjeta-sucursal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  padding: 18px;
+  background: var(--blanco);
+  border: 1.5px solid var(--borde);
+  border-top: 5px solid var(--naranja);
+  border-radius: 14px;
+  color: var(--gris-texto);
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tarjeta-sucursal.sin-sucursal {
+  border-top-color: var(--gris-tenue);
+}
+
+.tarjeta-sucursal.seleccionada {
+  border-color: var(--gris-texto);
+  border-top-color: var(--amarillo);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.35);
+}
+
+.tarjeta-sucursal-nombre {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.tarjeta-sucursal-total {
+  font-size: 15px;
+  color: var(--gris-tenue);
+}
+
+.tarjeta-sucursal-total strong {
+  font-size: 26px;
+  color: var(--gris-texto);
+  margin-right: 2px;
+}
+
+.tarjeta-sucursal-detalle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--gris-tenue);
+}
+
+.punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.punto + .punto,
+.tarjeta-sucursal-detalle .punto-gris {
+  margin-left: 8px;
+}
+
+.punto-rojo { background: var(--rojo); }
+.punto-gris { background: #b5b3ad; }
+
+.tarjeta-sucursal-vacia {
+  border-top-color: var(--amarillo);
+  cursor: pointer;
+}
+
+.tarjeta-sucursal-vacia span {
+  color: var(--gris-tenue);
+  font-size: 14px;
+}
+
+.fila-sucursal-empleado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fila-sucursal-empleado label {
+  font-weight: 700;
+}
+
+.fila-sucursal-empleado select {
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+  background: var(--blanco);
+  min-width: 200px;
+}
+
+@media (max-width: 600px) {
+  .grid-sucursales {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fila-horas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fila-horas input {
+  width: 100%;
+}
+
+.interruptor {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px !important;
+  font-size: 15px !important;
+  cursor: pointer;
+}
+
+.interruptor input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--naranja);
+}
+
+.formulario-alta select:disabled {
+  background: var(--gris-fondo);
+  color: var(--gris-tenue);
+}
+
+.encabezado-tecnico .ciudad {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.info-sucursal-nombre {
+  font-weight: 700;
+  color: var(--amarillo);
+}
+
+#campo-na-sucursal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

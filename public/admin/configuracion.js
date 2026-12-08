@@ -3,7 +3,7 @@
 // Tambien administra las sucursales (tabla "sucursales").
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor', 'encargado']);
   if (!perfilAdmin) return;
 
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
@@ -15,19 +15,34 @@ async function iniciar() {
   document.getElementById('btn-cancelar-sucursal').addEventListener('click', limpiarFormularioSucursal);
   document.getElementById('lista-sucursales').addEventListener('click', manejarClickSucursal);
 
+  perfilActual = perfilAdmin;
   esAdmin = perfilAdmin.rol === 'admin' || perfilAdmin.rol === 'superadmin';
   esSuperadmin = perfilAdmin.rol === 'superadmin';
-  if (!esAdmin) document.getElementById('form-sucursal').hidden = true;
+  esEncargado = perfilAdmin.rol === 'encargado';
 
   document.getElementById('form-mi-clave').addEventListener('submit', cambiarMiClave);
-  if (esSuperadmin) {
+  document.getElementById('na-puesto').addEventListener('change', () => {
+    document.getElementById('campo-na-sucursal').hidden = document.getElementById('na-puesto').value !== 'encargado';
+  });
+  if (esAdmin) {
     document.getElementById('panel-administradores').hidden = false;
     document.getElementById('form-nuevo-admin').addEventListener('submit', manejarAltaAdmin);
-    cargarAdministradores();
+    // Solo el desarrollador crea gerentes generales.
+    if (!esSuperadmin) document.querySelector('#na-puesto option[value="admin"]').remove();
   }
 
   await cargarConfiguracion();
+  if (esEncargado) {
+    // El encargado solo ve y edita su sucursal.
+    sucursalesCache = sucursalesCache.filter((s) => s.id === perfilAdmin.sucursal_id);
+    document.getElementById('panel-horario-general').hidden = true;
+  } else if (!esAdmin) {
+    document.getElementById('form-sucursal').hidden = true;
+  }
   pintarSucursales();
+  llenarSelectSucursales();
+  if (esAdmin) cargarAdministradores();
+  if (esEncargado && sucursalesCache[0]) editarSucursal(sucursalesCache[0]);
 }
 
 async function cargarConfiguracion() {
@@ -42,6 +57,8 @@ async function cargarConfiguracion() {
 
 let esAdmin = false;
 let esSuperadmin = false;
+let esEncargado = false;
+let perfilActual = null;
 
 function pintarSucursales() {
   const lista = document.getElementById('lista-sucursales');
@@ -56,6 +73,7 @@ function pintarSucursales() {
 
   lista.innerHTML = sucursales.map((s) => {
     const mapa = `https://www.google.com/maps?q=${s.lat},${s.lng}`;
+    const horario = s.hora_entrada ? `${s.hora_entrada.slice(0, 5)}-${(s.hora_salida || '').slice(0, 5)}` : 'sin horario';
     const acciones = esAdmin ? `
         <div class="sucursal-acciones">
           <button type="button" class="btn-icono" data-accion="editar" data-id="${s.id}" title="Editar"><i class="ti ti-pencil" aria-hidden="true"></i></button>
@@ -66,6 +84,7 @@ function pintarSucursales() {
         <span class="sucursal-icono"><i class="ti ti-building-store" aria-hidden="true"></i></span>
         <div class="sucursal-datos">
           <a href="${mapa}" target="_blank" rel="noopener" class="sucursal-nombre">${escaparHtml(s.nombre)}</a>
+          <span>${horario} · ${s.usa_comida ? 'con comida' : 'sin comida'}</span>
           <span>${s.direccion ? escaparHtml(s.direccion) + ' · ' : ''}${s.radio_m} m</span>
         </div>${acciones}
       </li>`;
@@ -128,7 +147,11 @@ async function guardarSucursal(evento) {
     lat: coords.lat,
     lng: coords.lng,
     radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 150,
+    hora_entrada: document.getElementById('suc-entrada').value || null,
+    hora_salida: document.getElementById('suc-salida').value || null,
+    usa_comida: document.getElementById('suc-comida').checked,
   };
+  fila.horas_jornada = calcularJornada(fila.hora_entrada, fila.hora_salida, fila.usa_comida);
 
   const consulta = id
     ? supabaseCliente.from('sucursales').update(fila).eq('id', id)
@@ -140,15 +163,59 @@ async function guardarSucursal(evento) {
     return;
   }
   mostrarMensaje('mensaje-sucursal', id ? 'Sucursal actualizada.' : 'Sucursal agregada.', false);
-  limpiarFormularioSucursal();
+  if (!esEncargado) limpiarFormularioSucursal();
   await obtenerSucursales(true);
+  if (esEncargado) sucursalesCache = sucursalesCache.filter((s) => s.id === perfilActual.sucursal_id);
   pintarSucursales();
+  llenarSelectSucursales();
+}
+
+function llenarSelectSucursales() {
+  const select = document.getElementById('nt-sucursal');
+  const actual = select.value;
+  select.innerHTML = '<option value="">Sin sucursal</option>' + sucursalesCache
+    .filter((s) => s.activa)
+    .map((s) => `<option value="${s.id}">${escaparHtml(s.nombre)}</option>`).join('');
+  if (sucursalesCache.length === 1) select.value = sucursalesCache[0].id;
+  else select.value = actual;
+  if (esEncargado) select.disabled = true;
+
+  const selectEncargado = document.getElementById('na-sucursal');
+  selectEncargado.innerHTML = sucursalesCache
+    .filter((s) => s.activa)
+    .map((s) => `<option value="${s.id}">${escaparHtml(s.nombre)}</option>`).join('');
+}
+
+function editarSucursal(sucursal) {
+  document.getElementById('suc-id').value = sucursal.id;
+  document.getElementById('suc-nombre').value = sucursal.nombre;
+  document.getElementById('suc-direccion').value = sucursal.direccion || '';
+  document.getElementById('suc-coordenadas').value = `${sucursal.lat}, ${sucursal.lng}`;
+  document.getElementById('suc-radio').value = sucursal.radio_m;
+  document.getElementById('suc-entrada').value = sucursal.hora_entrada ? sucursal.hora_entrada.slice(0, 5) : '';
+  document.getElementById('suc-salida').value = sucursal.hora_salida ? sucursal.hora_salida.slice(0, 5) : '';
+  document.getElementById('suc-comida').checked = !!sucursal.usa_comida;
+  document.getElementById('btn-guardar-sucursal').textContent = 'Guardar cambios';
+  document.getElementById('btn-cancelar-sucursal').hidden = esEncargado;
+}
+
+// Horas de jornada = salida - entrada, menos 1 hora si hay comida.
+function calcularJornada(entrada, salida, usaComida) {
+  if (!entrada || !salida) return 8;
+  const [h1, m1] = entrada.split(':').map(Number);
+  const [h2, m2] = salida.split(':').map(Number);
+  let horas = (h2 * 60 + m2 - h1 * 60 - m1) / 60;
+  if (usaComida) horas -= 1;
+  return Math.max(1, Math.round(horas * 2) / 2);
 }
 
 function limpiarFormularioSucursal() {
   document.getElementById('form-sucursal').reset();
   document.getElementById('suc-id').value = '';
   document.getElementById('suc-radio').value = 150;
+  document.getElementById('suc-entrada').value = '09:00';
+  document.getElementById('suc-salida').value = '18:00';
+  document.getElementById('suc-comida').checked = true;
   document.getElementById('btn-guardar-sucursal').textContent = 'Agregar sucursal';
   document.getElementById('btn-cancelar-sucursal').hidden = true;
 }
@@ -160,13 +227,7 @@ async function manejarClickSucursal(evento) {
   if (!sucursal) return;
 
   if (boton.dataset.accion === 'editar') {
-    document.getElementById('suc-id').value = sucursal.id;
-    document.getElementById('suc-nombre').value = sucursal.nombre;
-    document.getElementById('suc-direccion').value = sucursal.direccion || '';
-    document.getElementById('suc-coordenadas').value = `${sucursal.lat}, ${sucursal.lng}`;
-    document.getElementById('suc-radio').value = sucursal.radio_m;
-    document.getElementById('btn-guardar-sucursal').textContent = 'Guardar cambios';
-    document.getElementById('btn-cancelar-sucursal').hidden = false;
+    editarSucursal(sucursal);
     document.getElementById('suc-nombre').focus();
     return;
   }
@@ -254,7 +315,7 @@ async function manejarAltaTecnico(evento) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({ nombre, correo, contrasena, categoria }),
+      body: JSON.stringify({ nombre, correo, contrasena, categoria, sucursal_id: document.getElementById('nt-sucursal').value || null }),
     });
 
     const resultado = await respuesta.json();
@@ -275,7 +336,7 @@ async function manejarAltaTecnico(evento) {
     mostrarMensaje('mensaje-alta', 'No se pudo conectar con el servidor. Intenta de nuevo.', true);
   } finally {
     boton.disabled = false;
-    boton.textContent = 'Crear cuenta de tecnico';
+    boton.textContent = 'Crear cuenta';
   }
 }
 
@@ -284,17 +345,24 @@ async function manejarAltaTecnico(evento) {
 async function cargarAdministradores() {
   const { data } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, usuario, rol, activo')
-    .in('rol', ['admin', 'superadmin'])
+    .select('id, nombre, usuario, rol, activo, sucursal_id')
+    .in('rol', ['admin', 'superadmin', 'encargado'])
     .order('nombre');
   const lista = document.getElementById('lista-admins');
   lista.innerHTML = (data || []).map((p) => `
     <li class="sucursal-item">
       <div class="sucursal-datos">
         <strong>${escaparHtml(p.nombre)}</strong>
-        <span>${p.usuario ? escaparHtml(p.usuario) + ' · ' : ''}${p.rol === 'superadmin' ? 'Usuario principal' : 'Administrador'}${p.activo ? '' : ' · inactivo'}</span>
+        <span>${p.usuario ? escaparHtml(p.usuario) + ' · ' : ''}${nombrePuesto(p)}${p.activo ? '' : ' · inactivo'}</span>
       </div>
     </li>`).join('');
+}
+
+function nombrePuesto(p) {
+  if (p.rol === 'superadmin') return 'Desarrollador';
+  if (p.rol === 'admin') return 'Gerente general';
+  const s = sucursalesCache.find((x) => x.id === p.sucursal_id);
+  return 'Encargado' + (s ? ' · ' + escaparHtml(s.nombre) : '');
 }
 
 async function manejarAltaAdmin(evento) {
@@ -310,7 +378,11 @@ async function manejarAltaAdmin(evento) {
     const respuesta = await fetch('/api/tecnicos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ nombre, correo: usuario, contrasena, rol: 'admin' }),
+      body: JSON.stringify({
+        nombre, correo: usuario, contrasena,
+        rol: document.getElementById('na-puesto').value,
+        sucursal_id: document.getElementById('na-sucursal').value || null,
+      }),
     });
     const resultado = await respuesta.json();
     if (!respuesta.ok) {
@@ -318,7 +390,7 @@ async function manejarAltaAdmin(evento) {
       return;
     }
     mostrarMensajeFijo('mensaje-admin',
-      `Administrador creado. Usuario: ${usuario} - Contrasena temporal: ${contrasena} (que la cambie al entrar, en Configuracion).`, false);
+      `Cuenta creada. Usuario: ${usuario} - Contrasena temporal: ${contrasena} (que la cambie al entrar, en Configuracion).`, false);
     document.getElementById('form-nuevo-admin').reset();
     cargarAdministradores();
   } catch (e) {

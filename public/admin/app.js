@@ -7,9 +7,12 @@ let configEmpresa = null;
 let tecnicosActivos = [];
 let todosLosTecnicosCache = [];
 let fechaResumenSeleccionada = new Date();
+// null = todas las sucursales; 'ninguna' = empleados sin sucursal; si no, el id.
+let sucursalSeleccionada = null;
+let filasDelDia = [];
 
 async function iniciar() {
-  perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
+  perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor', 'encargado']);
   if (!perfilAdmin) return;
 
   document.getElementById('saludo-admin').textContent = `Hola, ${perfilAdmin.nombre}`;
@@ -31,10 +34,16 @@ async function iniciar() {
     cargarResumenDelDia();
   });
 
+  document.getElementById('tarjetas-sucursales').addEventListener('click', manejarClickSucursal);
+
   configEmpresa = await obtenerConfiguracionEmpresa();
+  if (perfilAdmin.rol === 'encargado') {
+    sucursalSeleccionada = perfilAdmin.sucursal_id || 'ninguna';
+    sucursalesCache = sucursalesCache.filter((s) => s.id === perfilAdmin.sucursal_id);
+  }
   tecnicosActivos = await obtenerTecnicosActivos();
+  todosLosTecnicosCache = await obtenerTodosLosTecnicos();
   await cargarResumenDelDia();
-  await cargarListaTecnicos();
 }
 
 // ---------- Resumen del dia: a que hora entro cada tecnico ----------
@@ -65,8 +74,9 @@ async function cargarResumenDelDia() {
   const filas = tecnicosActivos.map((tecnico) => {
     const registrosDelTecnico = porTecnico[tecnico.id] || [];
     const entrada = registrosDelTecnico.find((r) => r.tipo === 'entrada') || null;
-    const esRetardo = !!(entrada && configEmpresa && configEmpresa.hora_entrada
-      && esEntradaConRetardo(entrada.ts_servidor, configEmpresa.hora_entrada));
+    const horario = horarioDe(tecnico);
+    const esRetardo = !!(entrada && horario.hora_entrada
+      && esEntradaConRetardo(entrada.ts_servidor, horario.hora_entrada));
     return { tecnico, entrada, esRetardo };
   });
 
@@ -78,7 +88,75 @@ async function cargarResumenDelDia() {
     return a.tecnico.nombre.localeCompare(b.tecnico.nombre);
   });
 
-  pintarTarjetasResumen(filas);
+  filasDelDia = filas;
+  pintarTarjetasSucursales();
+  pintarVistaFiltrada();
+}
+
+// ---------- Sucursales (lo primero que se ve) ----------
+
+function perteneceASeleccion(tecnico) {
+  if (sucursalSeleccionada === null) return true;
+  if (sucursalSeleccionada === 'ninguna') return !tecnico.sucursal_id;
+  return tecnico.sucursal_id === sucursalSeleccionada;
+}
+
+function nombreSeleccion() {
+  if (sucursalSeleccionada === null) return '';
+  if (sucursalSeleccionada === 'ninguna') return 'Sin sucursal';
+  const s = sucursalesCache.find((x) => x.id === sucursalSeleccionada);
+  return s ? s.nombre : '';
+}
+
+function pintarVistaFiltrada() {
+  const nombre = nombreSeleccion();
+  document.getElementById('titulo-resumen').textContent = nombre ? `Entradas del dia · ${nombre}` : 'Entradas del dia';
+  document.getElementById('titulo-lista').textContent = nombre ? `Empleados · ${nombre}` : 'Empleados';
+  pintarTarjetasResumen(filasDelDia.filter((f) => perteneceASeleccion(f.tecnico)));
+  filtrarYPintarTecnicos(document.getElementById('buscador-tecnicos').value);
+}
+
+function pintarTarjetasSucursales() {
+  const contenedor = document.getElementById('tarjetas-sucursales');
+  const sucursales = sucursalesCache.filter((s) => s.activa);
+
+  if (!sucursales.length) {
+    contenedor.innerHTML = `
+      <a href="/admin/configuracion.html" class="tarjeta-sucursal tarjeta-sucursal-vacia">
+        <strong>Agrega tus sucursales</strong>
+        <span>Ve a Configuracion para dar de alta cada sucursal y asignarle empleados.</span>
+      </a>`;
+    return;
+  }
+
+  const grupos = sucursales.map((s) => ({ id: s.id, nombre: s.nombre }));
+  if (filasDelDia.some((f) => !f.tecnico.sucursal_id)) grupos.push({ id: 'ninguna', nombre: 'Sin sucursal' });
+
+  contenedor.innerHTML = grupos.map((g) => {
+    const filas = filasDelDia.filter((f) => (g.id === 'ninguna' ? !f.tecnico.sucursal_id : f.tecnico.sucursal_id === g.id));
+    const presentes = filas.filter((f) => f.entrada).length;
+    const retardos = filas.filter((f) => f.entrada && f.esRetardo).length;
+    const faltan = filas.length - presentes;
+    const activa = sucursalSeleccionada === g.id ? ' seleccionada' : '';
+    return `
+      <button type="button" class="tarjeta-sucursal${activa}${g.id === 'ninguna' ? ' sin-sucursal' : ''}" data-id="${g.id}">
+        <span class="tarjeta-sucursal-nombre">${escaparHtml(g.nombre)}</span>
+        <span class="tarjeta-sucursal-total"><strong>${presentes}</strong> de ${filas.length} presentes</span>
+        <span class="tarjeta-sucursal-detalle">
+          <span class="punto punto-rojo"></span>${retardos} retardo${retardos === 1 ? '' : 's'}
+          <span class="punto punto-gris"></span>${faltan} falta${faltan === 1 ? '' : 'n'}
+        </span>
+      </button>`;
+  }).join('');
+}
+
+function manejarClickSucursal(evento) {
+  const tarjeta = evento.target.closest('button.tarjeta-sucursal');
+  if (!tarjeta || perfilAdmin.rol === 'encargado') return;
+  const id = tarjeta.dataset.id;
+  sucursalSeleccionada = sucursalSeleccionada === id ? null : id;
+  pintarTarjetasSucursales();
+  pintarVistaFiltrada();
 }
 
 function pintarTarjetasResumen(filas) {
@@ -92,14 +170,16 @@ function pintarTarjetasResumen(filas) {
   document.getElementById('stat-retardo').textContent = conRetardo;
   document.getElementById('stat-sin-registrar-dia').textContent = sinRegistrar;
 
-  subtitulo.textContent = configEmpresa && configEmpresa.hora_entrada
-    ? `Hora esperada de entrada: ${formatoHoraTexto(configEmpresa.hora_entrada)}`
-    : '';
+  const sucursalSel = sucursalesCache.find((s) => s.id === sucursalSeleccionada);
+  const horaRef = sucursalSel
+    ? horarioDe({ sucursal_id: sucursalSel.id }).hora_entrada
+    : (sucursalesCache.length ? null : configEmpresa && configEmpresa.hora_entrada);
+  subtitulo.textContent = horaRef ? `Entrada: ${formatoHoraTexto(horaRef)}` : '';
 
   contenedor.innerHTML = '';
 
   if (filas.length === 0) {
-    contenedor.innerHTML = '<p class="historial-vacio">No hay tecnicos activos.</p>';
+    contenedor.innerHTML = '<p class="historial-vacio">No hay empleados activos aqui.</p>';
     return;
   }
 
@@ -131,7 +211,7 @@ function pintarTarjetasResumen(filas) {
       <a href="/admin/tecnico.html?id=${fila.tecnico.id}" class="tecnico-dia-cabecera">
         <span class="tecnico-dia-avatar">${obtenerIniciales(fila.tecnico.nombre)}</span>
         <div class="tecnico-dia-identidad">
-          <p class="tecnico-dia-nombre">${fila.tecnico.nombre}</p>
+          <p class="tecnico-dia-nombre">${escaparHtml(fila.tecnico.nombre)}</p>
           ${categoriaTexto ? `<span class="tecnico-dia-categoria">${categoriaTexto}</span>` : ''}
         </div>
       </a>
@@ -159,9 +239,10 @@ async function cargarListaTecnicos() {
 
 function filtrarYPintarTecnicos(texto) {
   const busqueda = texto.trim().toLowerCase();
+  const deLaSucursal = todosLosTecnicosCache.filter(perteneceASeleccion);
   const filtrados = busqueda
-    ? todosLosTecnicosCache.filter((t) => t.nombre.toLowerCase().includes(busqueda))
-    : todosLosTecnicosCache;
+    ? deLaSucursal.filter((t) => t.nombre.toLowerCase().includes(busqueda))
+    : deLaSucursal;
   pintarListaTecnicos(filtrados);
 }
 
@@ -187,7 +268,7 @@ function pintarListaTecnicos(tecnicos) {
 
     li.innerHTML = `
       <a href="/admin/tecnico.html?id=${tecnico.id}" class="enlace-tecnico fila-tecnico-info">
-        <strong>${tecnico.nombre}</strong>
+        <strong>${escaparHtml(tecnico.nombre)}</strong>
         ${categoria}
         ${insignia}
       </a>

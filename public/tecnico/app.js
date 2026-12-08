@@ -17,7 +17,10 @@ const MS_MINIMO_ENTRE_ENVIOS_UBICACION = 30 * 1000;
 async function iniciar() {
   perfil = await requerirSesion(['tecnico']);
   if (!perfil) return;
-  configEmpresa = await obtenerConfiguracionEmpresa();
+  await obtenerConfiguracionEmpresa();
+  // Horario de su sucursal (o el general si no tiene sucursal).
+  configEmpresa = horarioDe(perfil);
+  pintarInfoSucursal();
 
   document.getElementById('saludo').textContent = `Hola, ${perfil.nombre}`;
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
@@ -110,7 +113,7 @@ function iniciarCambioContrasena() {
 // manda una actualizacion de inmediato (sin esperar al siguiente ciclo).
 function iniciarEscuchaVisibilidad() {
   const intentarPonerseAlDia = () => {
-    const accion = siguienteAccion(registrosHoy, perfil.categoria);
+    const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
     const enJornadaActiva = accion !== 'entrada' && accion !== null;
     if (!enJornadaActiva) return;
     if (Date.now() - ultimoEnvioUbicacionMs < MS_MINIMO_ENTRE_ENVIOS_UBICACION) return;
@@ -233,7 +236,7 @@ function pintarBotonYEstado() {
   const boton = document.getElementById('btn-accion');
   const estadoTexto = document.getElementById('estado-actual');
   const btnOmitir = document.getElementById('btn-omitir-comida');
-  const accion = siguienteAccion(registrosHoy, perfil.categoria);
+  const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
 
   boton.className = 'boton-inteligente';
   btnOmitir.hidden = accion !== 'inicio_comida';
@@ -297,7 +300,7 @@ async function manejarOmitirComida() {
 // sin ninguna notificacion de por medio (no distrae al tecnico mientras trabaja).
 // Fuera de ese rango (antes de entrada, o despues de salida) no se manda nada.
 function actualizarRastreoUbicacion() {
-  const accion = siguienteAccion(registrosHoy, perfil.categoria);
+  const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
   const enJornadaActiva = accion !== 'entrada' && accion !== null;
 
   if (enJornadaActiva && !intervaloUbicacion) {
@@ -407,7 +410,7 @@ async function cargarResumenSemana() {
 
 async function manejarClicBoton() {
   if (procesando) return;
-  const accion = siguienteAccion(registrosHoy, perfil.categoria);
+  const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
   if (!accion) return;
 
   procesando = true;
@@ -518,6 +521,18 @@ function mostrarMensaje(texto, esAdvertencia) {
   caja.hidden = false;
   clearTimeout(window._timeoutMensaje);
   window._timeoutMensaje = setTimeout(() => { caja.hidden = true; }, 6000);
+}
+
+function pintarInfoSucursal() {
+  const caja = document.getElementById('info-sucursal');
+  if (!caja) return;
+  const h = configEmpresa;
+  const horas = h.hora_entrada
+    ? `${h.hora_entrada.slice(0, 5)} a ${h.hora_salida ? h.hora_salida.slice(0, 5) : '--:--'}`
+    : 'Sin horario';
+  caja.innerHTML = `
+    <span class="info-sucursal-nombre">${h.sucursal ? escaparHtml(h.sucursal.nombre) : 'Shangai Import'}</span>
+    <span>${horas} · ${h.usa_comida ? 'con comida' : 'sin comida'}</span>`;
 }
 
 iniciar();

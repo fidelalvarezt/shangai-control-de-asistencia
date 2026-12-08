@@ -66,13 +66,22 @@ async function obtenerAdminDesdeToken(req) {
 
   const { data: perfil } = await clienteAdmin
     .from('perfiles')
-    .select('rol')
+    .select('rol, sucursal_id')
     .eq('id', user.id)
     .single();
 
-  if (!perfil || !['admin', 'superadmin'].includes(perfil.rol)) return null;
+  if (!perfil || !['admin', 'superadmin', 'encargado'].includes(perfil.rol)) return null;
+  if (perfil.rol === 'encargado' && !perfil.sucursal_id) return null;
   user.rol = perfil.rol;
+  user.sucursal_id = perfil.sucursal_id;
   return user;
+}
+
+// Un encargado solo puede gestionar empleados (tecnicos) de su sucursal.
+async function puedeGestionarEmpleado(admin, idEmpleado) {
+  if (admin.rol === 'superadmin' || admin.rol === 'admin') return true;
+  const { data } = await clienteAdmin.from('perfiles').select('rol, sucursal_id').eq('id', idEmpleado).single();
+  return !!data && data.rol === 'tecnico' && data.sucursal_id === admin.sucursal_id;
 }
 
 // Dominio reservado (RFC 2606) para cuentas que entran con nombre de usuario.
@@ -101,13 +110,22 @@ app.post('/api/tecnicos', async (req, res) => {
   if (!nombre || !correoOUsuario || !contrasena) {
     return res.status(400).json({ error: 'Falta nombre, usuario o contrasena.' });
   }
-  if (!['tecnico', 'admin'].includes(rolNuevo)) {
+  if (!['tecnico', 'admin', 'encargado'].includes(rolNuevo)) {
     return res.status(400).json({ error: 'Rol invalido.' });
   }
-  // Solo el usuario principal (superadmin, el desarrollador) crea administradores.
+  // Jerarquia: desarrollador (superadmin) > gerente general (admin) > encargado de sucursal.
   if (rolNuevo === 'admin' && admin.rol !== 'superadmin') {
-    return res.status(403).json({ error: 'Solo el usuario principal puede crear administradores.' });
+    return res.status(403).json({ error: 'Solo el desarrollador puede crear gerentes generales.' });
   }
+  if (rolNuevo === 'encargado' && !['superadmin', 'admin'].includes(admin.rol)) {
+    return res.status(403).json({ error: 'Solo el gerente general puede crear encargados.' });
+  }
+  let sucursalId = req.body.sucursal_id || null;
+  if (admin.rol === 'encargado') sucursalId = admin.sucursal_id;
+  if (rolNuevo === 'encargado' && !sucursalId) {
+    return res.status(400).json({ error: 'Elige la sucursal del encargado.' });
+  }
+  if (rolNuevo === 'admin') sucursalId = null;
   if (!correoOUsuario.includes('@') && !/^[a-z0-9._-]{3,30}$/i.test(correoOUsuario.trim())) {
     return res.status(400).json({ error: 'El usuario solo puede tener letras, numeros, punto, guion y guion bajo (3 a 30).' });
   }
@@ -141,6 +159,7 @@ app.post('/api/tecnicos', async (req, res) => {
     rol: rolNuevo,
     activo: true,
     categoria: rolNuevo === 'tecnico' ? (categoria || null) : null,
+    sucursal_id: sucursalId,
   });
 
   if (errorPerfil) {
@@ -176,7 +195,10 @@ app.delete('/api/tecnicos/:id', async (req, res) => {
     return res.status(403).json({ error: 'El usuario principal no se puede eliminar.' });
   }
   if (perfilBorrar && perfilBorrar.rol === 'admin' && admin.rol !== 'superadmin') {
-    return res.status(403).json({ error: 'Solo el usuario principal puede eliminar administradores.' });
+    return res.status(403).json({ error: 'Solo el desarrollador puede eliminar gerentes.' });
+  }
+  if (!(await puedeGestionarEmpleado(admin, idTecnico))) {
+    return res.status(403).json({ error: 'Ese empleado no es de tu sucursal.' });
   }
 
   const { count, error: errorConteo } = await clienteAdmin
@@ -219,6 +241,9 @@ app.post('/api/registros', async (req, res) => {
   }
 
   const { tecnicoId, tipo, fecha, hora } = req.body || {};
+  if (tecnicoId && !(await puedeGestionarEmpleado(admin, tecnicoId))) {
+    return res.status(403).json({ error: 'Ese empleado no es de tu sucursal.' });
+  }
 
   const tiposValidos = ['entrada', 'salida'];
   if (!tecnicoId || !tiposValidos.includes(tipo) || !fecha || !hora) {
@@ -274,6 +299,9 @@ app.post('/api/tecnicos/:id/solicitar-ubicacion', async (req, res) => {
   }
 
   const idTecnico = req.params.id;
+  if (!(await puedeGestionarEmpleado(admin, idTecnico))) {
+    return res.status(403).json({ error: 'Ese empleado no es de tu sucursal.' });
+  }
 
   const { data: tecnico, error: errorTecnico } = await clienteAdmin
     .from('perfiles')
@@ -367,26 +395,35 @@ async function revisarRetardos() {
       .select('hora_entrada')
       .eq('id', 1)
       .single();
-
-    // Sin horario general configurado, no hay nada que revisar para nadie.
-    if (!config || !config.hora_entrada) return;
+    const { data: sucursales } = await clienteAdmin
+      .from('sucursales')
+      .select('id, hora_entrada, activa');
+    const horaPorSucursal = {};
+    for (const s of sucursales || []) if (s.hora_entrada) horaPorSucursal[s.id] = s.hora_entrada;
 
     const ahora = horaMeridaAhora();
     const minutosAhora = ahora.horas * 60 + ahora.minutos;
-    const [horaEsperada, minutoEsperado] = config.hora_entrada.split(':').map(Number);
-    const minutosLimite = horaEsperada * 60 + minutoEsperado + 5;
-    if (minutosAhora < minutosLimite) return;
 
     const { inicio, fin } = limitesDelDiaMeridaUTC(ahora.anio, ahora.mes, ahora.dia);
     const fechaHoy = `${ahora.anio}-${String(ahora.mes + 1).padStart(2, '0')}-${String(ahora.dia).padStart(2, '0')}`;
 
-    const { data: tecnicos, error: errorTecnicos } = await clienteAdmin
+    const { data: todos, error: errorTecnicos } = await clienteAdmin
       .from('perfiles')
-      .select('id, nombre')
+      .select('id, nombre, sucursal_id')
       .eq('rol', 'tecnico')
       .eq('activo', true);
 
-    if (errorTecnicos || !tecnicos) return;
+    if (errorTecnicos || !todos) return;
+
+    // Cada quien con la hora de entrada de su sucursal (o la general).
+    const tecnicos = [];
+    for (const t of todos) {
+      const horaEntrada = (t.sucursal_id && horaPorSucursal[t.sucursal_id]) || (config && config.hora_entrada);
+      if (!horaEntrada) continue;
+      const [h, m] = horaEntrada.split(':').map(Number);
+      if (minutosAhora < h * 60 + m + 5) continue;
+      tecnicos.push({ ...t, horaEntrada });
+    }
 
     for (const tecnico of tecnicos) {
       const { data: yaNotificado } = await clienteAdmin
@@ -416,7 +453,7 @@ async function revisarRetardos() {
       if (suscripciones && suscripciones.length > 0) {
         const payload = JSON.stringify({
           titulo: 'Retardo en tu entrada',
-          cuerpo: `${tecnico.nombre}, aun no registras tu entrada (el horario es a las ${config.hora_entrada.slice(0, 5)}). Toca para checar.`,
+          cuerpo: `${tecnico.nombre}, aun no registras tu entrada (el horario es a las ${tecnico.horaEntrada.slice(0, 5)}). Toca para checar.`,
         });
 
         for (const suscripcion of suscripciones) {

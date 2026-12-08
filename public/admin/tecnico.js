@@ -8,7 +8,7 @@ let configEmpresa = null;
 let fechaHistorialSeleccionada = new Date();
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor', 'encargado']);
   if (!perfilAdmin) return;
 
   const parametros = new URLSearchParams(window.location.search);
@@ -39,6 +39,7 @@ async function iniciar() {
   document.getElementById('corr-fecha').value = formatoFechaISOLocal(new Date());
 
   await cargarInfoTecnico();
+  if (tecnicoInfo) configEmpresa = horarioDe(tecnicoInfo);
   await cargarHistorial();
   await cargarUbicacionActual();
   setInterval(cargarUbicacionActual, 30 * 1000);
@@ -47,7 +48,7 @@ async function iniciar() {
 async function cargarInfoTecnico() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, activo, categoria, creado_en')
+    .select('id, nombre, activo, categoria, creado_en, sucursal_id')
     .eq('id', tecnicoId)
     .single();
 
@@ -67,6 +68,20 @@ async function cargarInfoTecnico() {
   btnAlternar.textContent = data.activo ? 'Desactivar' : 'Reactivar';
   btnAlternar.hidden = false;
   document.getElementById('btn-eliminar-tecnico').hidden = false;
+
+  const select = document.getElementById('sel-sucursal-empleado');
+  select.innerHTML = '<option value="">Sin sucursal</option>' + sucursalesCache
+    .map((s) => `<option value="${s.id}">${escaparHtml(s.nombre)}</option>`).join('');
+  select.value = data.sucursal_id || '';
+  select.onchange = cambiarSucursalEmpleado;
+}
+
+async function cambiarSucursalEmpleado(evento) {
+  const valor = evento.target.value || null;
+  const aviso = document.getElementById('mensaje-sucursal-empleado');
+  const { error } = await supabaseCliente.from('perfiles').update({ sucursal_id: valor }).eq('id', tecnicoId);
+  aviso.textContent = error ? 'No se pudo guardar: ' + error.message : 'Guardado';
+  setTimeout(() => { aviso.textContent = ''; }, 3000);
 }
 
 // ---------- Ubicacion en este momento (se actualiza sola cada 30 segundos) ----------
@@ -74,7 +89,7 @@ async function cargarInfoTecnico() {
 async function cargarUbicacionActual() {
   const { inicio, fin } = rangoHoy();
   const registrosHoyTecnico = await obtenerRegistrosEnRango([tecnicoId], inicio, fin);
-  const accion = siguienteAccion(registrosHoyTecnico);
+  const accion = siguienteAccion(registrosHoyTecnico, configEmpresa && configEmpresa.usa_comida);
   const enJornadaActiva = accion !== 'entrada' && accion !== null;
 
   const indicador = document.getElementById('indicador-jornada');

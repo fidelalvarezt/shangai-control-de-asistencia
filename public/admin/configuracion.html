@@ -31,9 +31,9 @@
     </div>
 
     <div class="inicio-main-grid">
-      <section class="inicio-panel">
+      <section class="inicio-panel" id="panel-horario-general">
         <div class="inicio-panel-head">
-          <h2>Horario laboral general</h2>
+          <h2>Horario general (empleados sin sucursal)</h2>
         </div>
         <div class="panel-body">
           <form id="form-horario" class="formulario-alta">
@@ -80,6 +80,22 @@
             <label for="suc-radio">Radio en metros</label>
             <input id="suc-radio" type="number" min="20" max="5000" step="10" value="150" required />
 
+            <div class="fila-horas">
+              <div>
+                <label for="suc-entrada">Entrada</label>
+                <input id="suc-entrada" type="time" value="09:00" required />
+              </div>
+              <div>
+                <label for="suc-salida">Salida</label>
+                <input id="suc-salida" type="time" value="18:00" required />
+              </div>
+            </div>
+
+            <label class="interruptor">
+              <input id="suc-comida" type="checkbox" checked />
+              <span>Se toma hora de comida</span>
+            </label>
+
             <div class="fila-botones">
               <button type="submit" id="btn-guardar-sucursal">Agregar sucursal</button>
               <button type="button" id="btn-cancelar-sucursal" class="btn-secundario" hidden>Cancelar</button>
@@ -91,7 +107,7 @@
 
       <section class="inicio-panel">
         <div class="inicio-panel-head">
-          <h2>Dar de alta un tecnico</h2>
+          <h2>Dar de alta un empleado</h2>
         </div>
         <div class="panel-body">
           <form id="form-nuevo-tecnico" class="formulario-alta">
@@ -101,6 +117,11 @@
             <label for="nt-correo">Usuario o correo</label>
             <input id="nt-correo" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ej. juan.perez" required />
 
+            <label for="nt-sucursal">Sucursal</label>
+            <select id="nt-sucursal">
+              <option value="">Sin sucursal</option>
+            </select>
+
             <label for="nt-categoria">Categoria</label>
             <select id="nt-categoria" required>
               <option value="" disabled selected>Selecciona una categoria</option>
@@ -109,14 +130,14 @@
               <option value="tecnicos">Tecnicos</option>
             </select>
 
-            <button type="submit" id="btn-crear-tecnico">Crear cuenta de tecnico</button>
+            <button type="submit" id="btn-crear-tecnico">Crear cuenta</button>
           </form>
           <p id="mensaje-alta" class="mensaje-confirmacion" hidden></p>
         </div>
       </section>
       <section class="inicio-panel" id="panel-administradores" hidden>
         <div class="inicio-panel-head">
-          <h2>Administradores</h2>
+          <h2>Gerentes y encargados</h2>
         </div>
         <div class="panel-body">
           <ul id="lista-admins" class="lista-sucursales"></ul>
@@ -124,8 +145,17 @@
             <label for="na-nombre">Nombre</label>
             <input id="na-nombre" type="text" maxlength="80" required />
             <label for="na-usuario">Usuario</label>
-            <input id="na-usuario" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ej. gerente" required />
-            <button type="submit" id="btn-crear-admin">Crear administrador</button>
+            <input id="na-usuario" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ej. encargado.centro" required />
+            <label for="na-puesto">Puesto</label>
+            <select id="na-puesto">
+              <option value="encargado">Encargado de sucursal</option>
+              <option value="admin">Gerente general</option>
+            </select>
+            <div id="campo-na-sucursal">
+              <label for="na-sucursal">Sucursal</label>
+              <select id="na-sucursal"></select>
+            </div>
+            <button type="submit" id="btn-crear-admin">Crear cuenta</button>
           </form>
           <p id="mensaje-admin" class="mensaje-confirmacion" hidden></p>
         </div>

@@ -7,7 +7,7 @@ let configEmpresa = null;
 let todosLosTecnicos = [];
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor', 'encargado']);
   if (!perfilAdmin) return;
 
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
@@ -141,10 +141,11 @@ async function generarReporte(evento) {
       };
 
       for (const clave of claves) {
-        const resumenDia = calcularResumenDia(porDia[clave], configEmpresa.horas_jornada);
+        const horario = horarioDe(tecnico);
+        const resumenDia = calcularResumenDia(porDia[clave], horario.horas_jornada);
         const [anio, mes, dia] = clave.split('-').map(Number);
         const fechaFila = new Date(anio, mes - 1, dia);
-        const esRetardo = !!(resumenDia.entrada && esEntradaConRetardo(resumenDia.entrada.ts_servidor, configEmpresa.hora_entrada));
+        const esRetardo = !!(resumenDia.entrada && esEntradaConRetardo(resumenDia.entrada.ts_servidor, horario.hora_entrada));
 
         const comidaOmitida = resumenDia.inicioComida && resumenDia.inicioComida.nota === NOTA_COMIDA_OMITIDA;
 
@@ -154,7 +155,8 @@ async function generarReporte(evento) {
           Fecha: formatoFechaExcel(fechaFila),
           Entrada: formatoHora(resumenDia.entrada && resumenDia.entrada.ts_servidor),
           Retardo: esRetardo ? 'Si' : '',
-          Sucursal: nombreSucursal(resumenDia.entrada),
+          Sucursal: horario.sucursal ? horario.sucursal.nombre : '',
+          'Marco en': nombreSucursal(resumenDia.entrada),
           'Inicio comida': comidaOmitida ? 'Omitida' : formatoHora(resumenDia.inicioComida && resumenDia.inicioComida.ts_servidor),
           'Fin comida': comidaOmitida ? '' : formatoHora(resumenDia.finComida && resumenDia.finComida.ts_servidor),
           Salida: formatoHora(resumenDia.salida && resumenDia.salida.ts_servidor),

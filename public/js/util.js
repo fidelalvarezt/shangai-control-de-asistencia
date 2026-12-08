@@ -88,7 +88,8 @@ function siguienteAccion(registrosDelDia, categoria) {
   const tiposPresentes = new Set(registrosDelDia.map((r) => r.tipo));
   if (tiposPresentes.has('salida')) return null;
 
-  if (categoria === 'tecnicos') {
+  const usaComida = typeof categoria === 'boolean' ? categoria : categoria === 'tecnicos';
+  if (usaComida) {
     if (!tiposPresentes.has('inicio_comida')) return 'inicio_comida';
     if (!tiposPresentes.has('fin_comida')) return 'fin_comida';
   }

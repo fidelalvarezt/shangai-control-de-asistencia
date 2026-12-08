@@ -32,7 +32,7 @@ async function obtenerSucursales(forzarRecarga = false) {
   if (sucursalesCache.length && !forzarRecarga) return sucursalesCache;
   const { data, error } = await supabaseCliente
     .from('sucursales')
-    .select('id, nombre, direccion, lat, lng, radio_m, activa')
+    .select('id, nombre, direccion, lat, lng, radio_m, activa, hora_entrada, hora_salida, horas_jornada, usa_comida')
     .order('nombre');
   if (error) {
     console.error('Error al leer las sucursales:', error);
@@ -67,6 +67,32 @@ function sucursalDelRegistro(lat, lng) {
     }
   }
   return mejor;
+}
+
+// Horario que le toca a una persona: el de su sucursal si lo tiene, si no el
+// general de la empresa. Regresa el mismo formato que configuracion_empresa,
+// mas usa_comida y la sucursal.
+function horarioDe(persona) {
+  const general = configuracionEmpresaCache || { hora_entrada: null, hora_salida: null, horas_jornada: 8 };
+  const sucursal = persona && persona.sucursal_id
+    ? sucursalesCache.find((s) => s.id === persona.sucursal_id) || null
+    : null;
+  if (sucursal) {
+    return {
+      hora_entrada: sucursal.hora_entrada || general.hora_entrada,
+      hora_salida: sucursal.hora_salida || general.hora_salida,
+      horas_jornada: Number(sucursal.horas_jornada) || general.horas_jornada || 8,
+      usa_comida: !!sucursal.usa_comida,
+      sucursal,
+    };
+  }
+  return {
+    hora_entrada: general.hora_entrada,
+    hora_salida: general.hora_salida,
+    horas_jornada: general.horas_jornada || 8,
+    usa_comida: persona ? persona.categoria === 'tecnicos' : false,
+    sucursal: null,
+  };
 }
 
 // Escapa texto escrito por usuarios antes de meterlo en HTML.

@@ -205,3 +205,43 @@ grant select, insert, update, delete on perfiles, configuracion_empresa, sucursa
 grant select, insert on registros, ubicaciones_tiempo_real to authenticated;
 grant select on notificaciones_retardo_enviadas to authenticated;
 grant all on all tables in schema public to service_role;
+
+-- ===== Sucursales con horario propio y encargados =====
+-- Jerarquia: superadmin (desarrollador) > admin (gerente general) > encargado (una sucursal) > tecnico.
+alter type rol add value if not exists 'encargado';
+alter table sucursales add column if not exists hora_entrada time,
+  add column if not exists hora_salida time,
+  add column if not exists horas_jornada numeric not null default 8,
+  add column if not exists usa_comida boolean not null default true;
+alter table perfiles add column if not exists sucursal_id uuid references sucursales(id) on delete set null;
+create index if not exists perfiles_sucursal on perfiles (sucursal_id);
+-- (en una base nueva, lo siguiente en otra corrida despues del ALTER TYPE)
+create or replace function public.mi_sucursal()
+returns uuid language sql stable security definer set search_path to 'public' as $$
+  select sucursal_id from perfiles where id = auth.uid()
+$$;
+create or replace function public.es_encargado_de(suc uuid)
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select coalesce((select rol = 'encargado' and sucursal_id is not null and sucursal_id = suc from perfiles where id = auth.uid()), false)
+$$;
+create or replace function public.puede_ver_empleado(emp uuid)
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select emp = auth.uid()
+    or coalesce((select rol in ('admin','superadmin','supervisor') from perfiles where id = auth.uid()), false)
+    or coalesce((select es_encargado_de(p.sucursal_id) from perfiles p where p.id = emp), false)
+$$;
+revoke execute on function public.mi_sucursal(), public.es_encargado_de(uuid), public.puede_ver_empleado(uuid) from anon, public;
+grant execute on function public.mi_sucursal(), public.es_encargado_de(uuid), public.puede_ver_empleado(uuid) to authenticated;
+alter policy perfiles_select on perfiles using (id = auth.uid() or es_admin() or es_encargado_de(sucursal_id));
+create policy perfiles_encargado_update on perfiles for update
+  using (mi_rol() = 'encargado' and rol = 'tecnico' and es_encargado_de(sucursal_id))
+  with check (mi_rol() = 'encargado' and rol = 'tecnico' and es_encargado_de(sucursal_id));
+alter policy perfiles_admin_insert on perfiles with check (mi_rol() = 'admin' and rol in ('tecnico', 'supervisor', 'encargado'));
+alter policy perfiles_admin_update on perfiles
+  using (mi_rol() = 'admin' and rol <> 'superadmin')
+  with check (mi_rol() = 'admin' and rol <> 'superadmin' and (rol in ('tecnico', 'supervisor', 'encargado') or id = auth.uid()));
+alter policy perfiles_admin_delete on perfiles using (mi_rol() = 'admin' and rol in ('tecnico', 'supervisor', 'encargado'));
+alter policy registros_select_propio on registros using (puede_ver_empleado(tecnico_id));
+alter policy ubicaciones_select_propio on ubicaciones_tiempo_real using (puede_ver_empleado(tecnico_id));
+create policy sucursales_encargado_update on sucursales for update
+  using (es_encargado_de(id)) with check (es_encargado_de(id));

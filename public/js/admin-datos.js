@@ -23,7 +23,7 @@ async function obtenerUltimaUbicacion(tecnicoId) {
 async function obtenerTecnicosActivos() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre')
+    .select('id, nombre, categoria, sucursal_id')
     .eq('rol', 'tecnico')
     .eq('activo', true)
     .order('nombre', { ascending: true });
@@ -40,7 +40,7 @@ async function obtenerTecnicosActivos() {
 async function obtenerTodosLosTecnicos() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, activo, categoria')
+    .select('id, nombre, activo, categoria, sucursal_id')
     .eq('rol', 'tecnico')
     .order('activo', { ascending: false })
     .order('nombre', { ascending: true });

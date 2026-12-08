@@ -11,6 +11,9 @@ async function iniciar() {
   document.getElementById('form-nuevo-tecnico').addEventListener('submit', manejarAltaTecnico);
 
   document.getElementById('form-sucursal').addEventListener('submit', guardarSucursal);
+  document.getElementById('suc-comida').addEventListener('change', (e) => {
+    document.getElementById('fila-minutos-comida').hidden = !e.target.checked;
+  });
   document.getElementById('btn-mi-ubicacion').addEventListener('click', usarMiUbicacion);
   document.getElementById('btn-cancelar-sucursal').addEventListener('click', () => {
     limpiarFormularioSucursal();
@@ -112,7 +115,7 @@ function pintarSucursales() {
         <span class="sucursal-icono"><i class="ti ti-building-store" aria-hidden="true"></i></span>
         <div class="sucursal-datos">
           <a href="${mapa}" target="_blank" rel="noopener" class="sucursal-nombre">${escaparHtml(s.nombre)}</a>
-          <span>${horario} · ${s.usa_comida ? 'con comida' : 'sin comida'}</span>
+          <span>${horario} · ${s.usa_comida ? `comida ${s.minutos_comida || 60} min` : 'sin comida'}</span>
           <span>${s.direccion ? escaparHtml(s.direccion) + ' · ' : ''}${s.telefono ? escaparHtml(s.telefono) + ' · ' : ''}${s.radio_m} m</span>
         </div>${acciones}
       </li>`;
@@ -179,8 +182,9 @@ async function guardarSucursal(evento) {
     hora_entrada: document.getElementById('suc-entrada').value || null,
     hora_salida: document.getElementById('suc-salida').value || null,
     usa_comida: document.getElementById('suc-comida').checked,
+    minutos_comida: Math.min(240, Math.max(5, parseInt(document.getElementById('suc-minutos-comida').value, 10) || 60)),
   };
-  fila.horas_jornada = calcularJornada(fila.hora_entrada, fila.hora_salida, fila.usa_comida);
+  fila.horas_jornada = calcularJornada(fila.hora_entrada, fila.hora_salida, fila.usa_comida, fila.minutos_comida);
 
   const consulta = id
     ? supabaseCliente.from('sucursales').update(fila).eq('id', id)
@@ -231,17 +235,19 @@ function editarSucursal(sucursal) {
   document.getElementById('suc-entrada').value = sucursal.hora_entrada ? sucursal.hora_entrada.slice(0, 5) : '';
   document.getElementById('suc-salida').value = sucursal.hora_salida ? sucursal.hora_salida.slice(0, 5) : '';
   document.getElementById('suc-comida').checked = !!sucursal.usa_comida;
+  document.getElementById('suc-minutos-comida').value = sucursal.minutos_comida || 60;
+  document.getElementById('fila-minutos-comida').hidden = !sucursal.usa_comida;
   document.getElementById('btn-guardar-sucursal').textContent = 'Guardar cambios';
   document.getElementById('btn-cancelar-sucursal').hidden = esEncargado;
 }
 
-// Horas de jornada = salida - entrada, menos 1 hora si hay comida.
-function calcularJornada(entrada, salida, usaComida) {
+// Horas de jornada = salida - entrada, menos el tiempo de comida si hay.
+function calcularJornada(entrada, salida, usaComida, minutosComida = 60) {
   if (!entrada || !salida) return 8;
   const [h1, m1] = entrada.split(':').map(Number);
   const [h2, m2] = salida.split(':').map(Number);
   let horas = (h2 * 60 + m2 - h1 * 60 - m1) / 60;
-  if (usaComida) horas -= 1;
+  if (usaComida) horas -= minutosComida / 60;
   return Math.max(1, Math.round(horas * 2) / 2);
 }
 
@@ -252,6 +258,8 @@ function limpiarFormularioSucursal() {
   document.getElementById('suc-entrada').value = '09:00';
   document.getElementById('suc-salida').value = '18:00';
   document.getElementById('suc-comida').checked = true;
+  document.getElementById('suc-minutos-comida').value = 60;
+  document.getElementById('fila-minutos-comida').hidden = false;
   document.getElementById('btn-guardar-sucursal').textContent = 'Agregar sucursal';
   document.getElementById('btn-cancelar-sucursal').hidden = true;
 }

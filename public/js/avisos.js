@@ -108,3 +108,24 @@ async function reprogramarRecordatorios(horario, yaEntroHoy, pedirPermiso) {
     console.error('No se pudieron programar los recordatorios:', error);
   }
 }
+
+// APK: aviso cuando se acaba el tiempo de comida. Con inicio = null se cancela.
+const ID_FIN_COMIDA = 2000;
+async function programarFinDeComida(inicioIso, minutos) {
+  const notificaciones = pluginNativo('LocalNotifications');
+  if (!notificaciones) return;
+  try {
+    await notificaciones.cancel({ notifications: [{ id: ID_FIN_COMIDA }] });
+    if (!inicioIso) return;
+    const at = new Date(new Date(inicioIso).getTime() + minutos * 60000);
+    if (at <= new Date()) return;
+    await notificaciones.schedule({ notifications: [{
+      id: ID_FIN_COMIDA,
+      title: 'Terminó tu tiempo de comida',
+      body: `Ya pasaron tus ${minutos} min de comida. Registra tu regreso.`,
+      schedule: { at, allowWhileIdle: true },
+    }] });
+  } catch (error) {
+    console.error('No se pudo programar el aviso de comida:', error);
+  }
+}

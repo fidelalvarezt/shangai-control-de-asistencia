@@ -10,7 +10,7 @@ async function obtenerConfiguracionEmpresa(forzarRecarga = false) {
 
   const { data, error } = await supabaseCliente
     .from('configuracion_empresa')
-    .select('hora_entrada, hora_salida, horas_jornada')
+    .select('hora_entrada, hora_salida, horas_jornada, minutos_comida')
     .eq('id', 1)
     .single();
 
@@ -32,7 +32,7 @@ async function obtenerSucursales(forzarRecarga = false) {
   if (sucursalesCache.length && !forzarRecarga) return sucursalesCache;
   const { data, error } = await supabaseCliente
     .from('sucursales')
-    .select('id, nombre, direccion, lat, lng, radio_m:radio_gps_m, activa, telefono, hora_entrada, hora_salida, horas_jornada, usa_comida')
+    .select('id, nombre, direccion, lat, lng, radio_m:radio_gps_m, activa, telefono, hora_entrada, hora_salida, horas_jornada, usa_comida, minutos_comida')
     .order('nombre');
   if (error) {
     console.error('Error al leer las sucursales:', error);
@@ -87,6 +87,7 @@ function horarioDe(persona) {
       hora_salida: sucursal.hora_salida || general.hora_salida,
       horas_jornada: Number(sucursal.horas_jornada) || general.horas_jornada || 8,
       usa_comida: !!sucursal.usa_comida,
+      minutos_comida: sucursal.minutos_comida ?? general.minutos_comida ?? 60,
       sucursal,
     };
   }
@@ -95,6 +96,7 @@ function horarioDe(persona) {
     hora_salida: general.hora_salida,
     horas_jornada: general.horas_jornada || 8,
     usa_comida: persona ? ['colaboradores', 'tecnicos'].includes(persona.categoria) : false,
+    minutos_comida: general.minutos_comida ?? 60,
     sucursal: null,
   };
 }

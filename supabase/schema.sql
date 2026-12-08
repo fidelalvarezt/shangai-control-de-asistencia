@@ -424,3 +424,7 @@ revoke execute on function registros_forzar_hora() from public, anon;
 
 -- Usuarios de demostracion (se borran con supabase/limpiar_demo.sql)
 alter table perfiles add column if not exists es_demo boolean not null default false;
+
+-- 2026-12-08: comida opcional; minutos de comida configurables (por sucursal y general).
+alter table public.sucursales add column if not exists minutos_comida integer not null default 60 check (minutos_comida between 0 and 240);
+alter table public.configuracion_empresa add column if not exists minutos_comida integer not null default 60 check (minutos_comida between 0 and 240);

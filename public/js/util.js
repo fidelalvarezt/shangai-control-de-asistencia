@@ -88,13 +88,16 @@ function siguienteAccion(registrosDelDia, categoria) {
   const tiposPresentes = new Set(registrosDelDia.map((r) => r.tipo));
   if (tiposPresentes.has('salida')) return null;
 
-  const usaComida = typeof categoria === 'boolean' ? categoria : categoria === 'tecnicos';
-  if (usaComida) {
-    if (!tiposPresentes.has('inicio_comida')) return 'inicio_comida';
-    if (!tiposPresentes.has('fin_comida')) return 'fin_comida';
-  }
-
+  // La comida es opcional: solo entrada y salida son obligatorias. Si la persona
+  // inicio su comida, lo siguiente es terminarla; si no, lo siguiente es la salida
+  // (la comida se inicia con un boton aparte, ver puedeIniciarComida).
+  if (tiposPresentes.has('inicio_comida') && !tiposPresentes.has('fin_comida')) return 'fin_comida';
   return 'salida';
+}
+
+function puedeIniciarComida(registrosDelDia, usaComida) {
+  const tipos = new Set(registrosDelDia.map((r) => r.tipo));
+  return !!usaComida && tipos.has('entrada') && !tipos.has('inicio_comida') && !tipos.has('salida');
 }
 
 const ETIQUETAS_ACCION = {

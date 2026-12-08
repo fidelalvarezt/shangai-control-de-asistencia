@@ -2393,3 +2393,15 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
 .tabla-semana td { white-space: nowrap; font-size: 14px; }
 .tabla-semana .celda-dia { text-transform: capitalize; font-weight: 700; }
 .tabla-semana .celda-comida { font-size: 13px; }
+
+/* ---------- Comida opcional (pantalla del colaborador) ---------- */
+.btn-comida { display: block; width: 100%; margin: 12px 0 0; background: #fff; color: #8a6200; border: 2px solid #e0a100; border-radius: 16px; padding: 14px; font-size: 18px; font-weight: 800; cursor: pointer; }
+.btn-comida[hidden] { display: none; }
+.btn-comida:active { background: #fff6dc; }
+.recordatorio-comida { margin: 12px 0 0; background: #fff6dc; color: #6b4d00; border-radius: 10px; padding: 9px 12px; font-size: 15px; font-weight: 700; text-align: center; }
+.recordatorio-comida[hidden] { display: none; }
+.recordatorio-comida.pasado { background: #fdecec; color: var(--naranja); }
+.fila-minutos-comida[hidden] { display: none; }
+.input-con-unidad { display: flex; align-items: center; gap: 8px; }
+.input-con-unidad input { max-width: 120px; }
+.input-con-unidad span { color: #777; font-weight: 600; }

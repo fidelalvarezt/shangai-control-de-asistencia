@@ -25,7 +25,8 @@ async function iniciar() {
   document.getElementById('saludo').textContent = `Hola, ${perfil.nombre}`;
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
   document.getElementById('btn-accion').addEventListener('click', manejarClicBoton);
-  document.getElementById('btn-omitir-comida').addEventListener('click', manejarOmitirComida);
+  document.getElementById('btn-comida').addEventListener('click', () => manejarClicBoton('inicio_comida'));
+  setInterval(pintarRecordatorioComida, 30000);
 
   actualizarReloj();
   setInterval(actualizarReloj, 1000);
@@ -256,11 +257,13 @@ function actualizarStatsHoy() {
 function pintarBotonYEstado() {
   const boton = document.getElementById('btn-accion');
   const estadoTexto = document.getElementById('estado-actual');
-  const btnOmitir = document.getElementById('btn-omitir-comida');
+  const btnComida = document.getElementById('btn-comida');
   const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
 
   boton.className = 'boton-inteligente';
-  btnOmitir.hidden = accion !== 'inicio_comida';
+  btnComida.hidden = !puedeIniciarComida(registrosHoy, configEmpresa.usa_comida);
+  btnComida.textContent = `Iniciar comida (${minutosComida()} min)`;
+  pintarRecordatorioComida();
 
   if (!accion) {
     boton.textContent = 'Jornada terminada';
@@ -283,37 +286,35 @@ function pintarBotonYEstado() {
   estadoTexto.textContent = textosEstado[accion] || '';
 }
 
-// El tecnico puede saltarse su comida si anda muy ocupado. Se guarda como un
-// inicio y fin de comida de 0 minutos (marcados como "omitida"), para que el
-// ciclo del dia quede completo y las horas trabajadas no se vean afectadas.
-async function manejarOmitirComida() {
-  if (procesando) return;
-  procesando = true;
+function minutosComida() {
+  return Number(configEmpresa && configEmpresa.minutos_comida) || 60;
+}
 
-  const btnOmitir = document.getElementById('btn-omitir-comida');
-  btnOmitir.disabled = true;
-
-  const ubicacion = await obtenerUbicacion();
-
-  const inicio = await crearRegistro(perfil.id, 'inicio_comida', ubicacion, NOTA_COMIDA_OMITIDA);
-  const fin = await crearRegistro(perfil.id, 'fin_comida', ubicacion, NOTA_COMIDA_OMITIDA);
-
-  procesando = false;
-  btnOmitir.disabled = false;
-
-  if (inicio.error || fin.error) {
-    mostrarMensaje('No se pudo omitir la comida. Intenta de nuevo.', true);
+// Recordatorio diario del tiempo de comida y, durante la comida, cuanto le queda.
+function pintarRecordatorioComida() {
+  const caja = document.getElementById('recordatorio-comida');
+  if (!caja || !configEmpresa) return;
+  const minutos = minutosComida();
+  const tipos = new Set(registrosHoy.map((r) => r.tipo));
+  caja.className = 'recordatorio-comida';
+  if (!configEmpresa.usa_comida || tipos.has('salida') || tipos.has('fin_comida')) {
+    caja.hidden = true;
     return;
   }
-
-  registrosHoy.push(inicio.data, fin.data);
-  pintarBotonYEstado();
-  actualizarStatsHoy();
-  pintarHistorialHoy();
-
-  if (inicio.encolado || fin.encolado) intentarSincronizar();
-
-  mostrarMensaje('Comida omitida.', false);
+  if (tipos.has('inicio_comida')) {
+    const inicio = registrosHoy.find((r) => r.tipo === 'inicio_comida');
+    const usados = Math.floor((Date.now() - new Date(inicio.ts_servidor).getTime()) / 60000);
+    const restan = minutos - usados;
+    if (restan > 0) {
+      caja.textContent = `Te quedan ${restan} min de comida.`;
+    } else {
+      caja.textContent = `Ya pasaron tus ${minutos} min de comida. Registra tu regreso.`;
+      caja.classList.add('pasado');
+    }
+  } else {
+    caja.textContent = `Recuerda: hoy tienes ${minutos} min de comida.`;
+  }
+  caja.hidden = false;
 }
 
 // Mientras el tecnico este en su jornada activa (ya registro entrada, todavia no
@@ -455,10 +456,18 @@ async function cargarResumenSemana() {
   };
 }
 
-async function manejarClicBoton() {
+async function manejarClicBoton(accionElegida) {
   if (procesando) return;
-  const accion = siguienteAccion(registrosHoy, configEmpresa.usa_comida);
+  const accion = typeof accionElegida === 'string' ? accionElegida : siguienteAccion(registrosHoy, configEmpresa.usa_comida);
   if (!accion) return;
+  // Ahora que la salida es el boton principal desde la entrada, se confirma si
+  // todavia no es su hora de salida (para no checarla por error).
+  if (accion === 'salida' && configEmpresa.hora_salida) {
+    const [hs, ms] = configEmpresa.hora_salida.split(':').map(Number);
+    const ahora = new Date();
+    if (ahora.getHours() * 60 + ahora.getMinutes() < hs * 60 + ms - 15
+      && !window.confirm(`Tu salida es a las ${configEmpresa.hora_salida.slice(0, 5)}. ¿Registrar tu salida ahora? Ya no podrás checar más hoy.`)) return;
+  }
 
   procesando = true;
   const boton = document.getElementById('btn-accion');
@@ -497,6 +506,8 @@ async function manejarClicBoton() {
 
   registrosHoy.push(data);
   if (accion === 'entrada') reprogramarRecordatorios(configEmpresa, true);
+  if (accion === 'inicio_comida') programarFinDeComida(data.ts_servidor, minutosComida());
+  if (accion === 'fin_comida' || accion === 'salida') programarFinDeComida(null);
   pintarBotonYEstado();
   actualizarStatsHoy();
   pintarHistorialHoy();
@@ -511,7 +522,8 @@ async function manejarClicBoton() {
     );
     intentarSincronizar();
   } else {
-    mostrarMensaje(`${ETIQUETAS_CONFIRMACION[accion]} ${formatoHora(data.ts_servidor)}${avisoRevisar}`, !!avisoRevisar);
+    const extra = accion === 'entrada' && configEmpresa.usa_comida ? ` Recuerda: hoy tienes ${minutosComida()} min de comida.` : '';
+    mostrarMensaje(`${ETIQUETAS_CONFIRMACION[accion]} ${formatoHora(data.ts_servidor)}${extra}${avisoRevisar}`, !!avisoRevisar);
   }
 }
 
@@ -595,7 +607,7 @@ function pintarInfoSucursal() {
     : 'Sin horario';
   caja.innerHTML = `
     <span class="info-sucursal-nombre">${h.sucursal ? escaparHtml(h.sucursal.nombre) : 'Shangai Import'}</span>
-    <span>${horas} · ${h.usa_comida ? 'con comida' : 'sin comida'}</span>`;
+    <span>${horas} · ${h.usa_comida ? `comida ${h.minutos_comida || 60} min` : 'sin comida'}</span>`;
 }
 
 iniciar();

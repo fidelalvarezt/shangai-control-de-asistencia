@@ -421,3 +421,6 @@ begin
   return new;
 end $$;
 revoke execute on function registros_forzar_hora() from public, anon;
+
+-- Usuarios de demostracion (se borran con supabase/limpiar_demo.sql)
+alter table perfiles add column if not exists es_demo boolean not null default false;

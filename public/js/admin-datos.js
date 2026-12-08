@@ -40,7 +40,7 @@ async function obtenerTecnicosActivos() {
 async function obtenerTodosLosTecnicos() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, activo, categoria, sucursal_id')
+    .select('id, nombre, activo, categoria, sucursal_id, creado_en')
     .eq('rol', 'tecnico')
     .order('activo', { ascending: false })
     .order('nombre', { ascending: true });

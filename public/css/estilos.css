@@ -2065,3 +2065,5 @@ input {
   .hoja-logo, .marca-retardo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 .marca-revisar { color: #965a00; font-weight: 700; font-size: 12px; }
+.marca-falta { color: var(--naranja); font-weight: 800; }
+.tabla-reporte tr.fila-falta td { background: var(--rojo-suave, #fdecec) !important; }

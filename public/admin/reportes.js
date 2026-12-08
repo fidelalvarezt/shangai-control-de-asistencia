@@ -175,6 +175,7 @@ async function generarReporte(evento) {
         retardos: 0,
         fuera: 0,
         revisar: 0,
+        faltas: 0,
       };
 
       for (const clave of claves) {
@@ -219,6 +220,26 @@ async function generarReporte(evento) {
         if (fuera) r.fuera += 1;
         if (filas[filas.length - 1].revisar) r.revisar += 1;
       }
+
+      // Faltas: dias laborables (lunes a sabado) del periodo, hasta hoy, sin ninguna
+      // checada. Solo desde que la persona empezo (alta o su primera checada).
+      const inicioPersona = new Date(Math.min(
+        tecnico.creado_en ? new Date(tecnico.creado_en).getTime() : Infinity,
+        claves.length ? new Date(claves[0] + 'T00:00:00').getTime() : Infinity
+      ));
+      inicioPersona.setHours(0, 0, 0, 0);
+      const finFaltas = new Date(Math.min(periodo.fin.getTime(), Date.now()));
+      for (let dia = new Date(periodo.inicio); dia < finFaltas; dia.setDate(dia.getDate() + 1)) {
+        if (dia.getDay() === 0 || dia < inicioPersona) continue;
+        const claveDia = formatoFechaISOLocal(dia);
+        if (porDia[claveDia]) continue;
+        filas.push({
+          tecnico: tecnico.nombre, categoria: '', sucursal: horario.sucursal ? horario.sucursal.nombre : '',
+          fecha: new Date(dia), clave: claveDia, entrada: '', retardo: false, marcoEn: '', inicioComida: '',
+          finComida: '', salida: '', horas: null, extra: 0, fuera: false, revisar: '', falta: true,
+        });
+        resumenPorTecnico[tecnico.id].faltas += 1;
+      }
     }
 
     if (filas.length === 0) {
@@ -231,7 +252,7 @@ async function generarReporte(evento) {
 
     filas.sort((a, b) => a.tecnico.localeCompare(b.tecnico) || (a.clave < b.clave ? -1 : a.clave > b.clave ? 1 : 0));
     const resumen = Object.values(resumenPorTecnico)
-      .filter((r) => r.dias > 0)
+      .filter((r) => r.dias > 0 || r.faltas > 0)
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
     const sucursalElegida = idSucursalElegida
@@ -297,9 +318,13 @@ function pintarHojaReporte() {
       <td>${e(r.nombre)}</td><td>${e(r.sucursal)}</td>
       <td class="num">${r.dias}</td><td class="num">${r.horas.toFixed(2)}</td>
       <td class="num">${r.extra > 0 ? r.extra.toFixed(2) : ''}</td>
-      <td class="num">${r.retardos || ''}</td><td class="num">${r.fuera || ''}</td><td class="num">${r.revisar || ''}</td>
+      <td class="num">${r.retardos || ''}</td><td class="num">${r.faltas || ''}</td><td class="num">${r.fuera || ''}</td><td class="num">${r.revisar || ''}</td>
     </tr>`).join('');
-  const filasDetalle = filas.map((f) => `
+  const filasDetalle = filas.map((f) => f.falta ? `
+    <tr class="fila-falta">
+      <td>${e(f.tecnico)}</td><td>${e(fechaCorta(f.fecha))}</td>
+      <td colspan="6"><span class="marca-falta">Falta</span></td>
+    </tr>` : `
     <tr>
       <td>${e(f.tecnico)}</td><td>${e(fechaCorta(f.fecha))}</td>
       <td>${e(f.entrada)}${f.retardo ? ' <span class="marca-retardo">R</span>' : ''}</td>
@@ -324,7 +349,7 @@ function pintarHojaReporte() {
     <h3>Resumen</h3>
     <div class="tabla-scroll">
       <table class="tabla-reporte">
-        <thead><tr><th>Empleado</th><th>Sucursal</th><th>Días</th><th>Horas</th><th>Extra</th><th>Retardos</th><th>Fuera</th><th>Revisar</th></tr></thead>
+        <thead><tr><th>Empleado</th><th>Sucursal</th><th>Días</th><th>Horas</th><th>Extra</th><th>Retardos</th><th>Faltas</th><th>Fuera</th><th>Revisar</th></tr></thead>
         <tbody>${filasResumen}</tbody>
       </table>
     </div>
@@ -336,7 +361,7 @@ function pintarHojaReporte() {
         <tbody>${filasDetalle}</tbody>
       </table>
     </div>
-    <p class="hoja-nota">R = retardo. "Fuera" = checó fuera de su sucursal. "Revisar" = checó sin internet, con GPS impreciso o falso: conviene confirmarlo.</p>
+    <p class="hoja-nota">R = retardo. "Falta" = día laboral sin ninguna checada. "Fuera" = checó fuera de su sucursal. "Revisar" = checó sin internet, con GPS impreciso o falso: conviene confirmarlo.</p>
   `;
   hoja.hidden = false;
 }
@@ -387,8 +412,8 @@ function construirPdf() {
   doc.autoTable({
     ...estilo,
     startY: 38,
-    head: [['Empleado', 'Sucursal', 'Días', 'Horas', 'Extra', 'Retardos', 'Fuera', 'Revisar']],
-    body: resumen.map((r) => [r.nombre, r.sucursal, r.dias, r.horas.toFixed(2), r.extra > 0 ? r.extra.toFixed(2) : '', r.retardos || '', r.fuera || '', r.revisar || '']),
+    head: [['Empleado', 'Sucursal', 'Días', 'Horas', 'Extra', 'Retardos', 'Faltas', 'Fuera', 'Revisar']],
+    body: resumen.map((r) => [r.nombre, r.sucursal, r.dias, r.horas.toFixed(2), r.extra > 0 ? r.extra.toFixed(2) : '', r.retardos || '', r.faltas || '', r.fuera || '', r.revisar || '']),
   });
 
   let y = doc.lastAutoTable.finalY + 9;
@@ -399,7 +424,7 @@ function construirPdf() {
     ...estilo,
     startY: y + 2,
     head: [['Empleado', 'Fecha', 'Entrada', 'Comida', 'Salida', 'Horas', 'Checó en', 'Revisar']],
-    body: filas.map((f) => [
+    body: filas.map((f) => f.falta ? [f.tecnico, fechaCorta(f.fecha), { content: 'Falta', colSpan: 6, styles: { textColor: [215, 25, 31], fontStyle: 'bold' } }] : [
       f.tecnico,
       fechaCorta(f.fecha),
       f.entrada + (f.retardo ? '  (R)' : ''),
@@ -428,7 +453,7 @@ function construirPdf() {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(110, 110, 110);
-  doc.text('(R) = retardo. "Fuera" = checó fuera de su sucursal. "Revisar" = sin internet, GPS impreciso o falso.', 14, y);
+  doc.text('Falta = día laboral sin checadas. (R) = retardo. "Fuera" = checó fuera de su sucursal. "Revisar" = sin internet, GPS impreciso o falso.', 14, y);
 
   const paginas = doc.internal.getNumberOfPages();
   for (let i = 1; i <= paginas; i++) {
@@ -471,6 +496,7 @@ function descargarExcel() {
   const { filas, resumen, periodo } = reporteActual;
   const filasDetalle = filas.map((f) => ({
     Tecnico: f.tecnico,
+    Asistencia: f.falta ? 'Falta' : 'Asistió',
     Categoria: f.categoria,
     Fecha: formatoFechaExcel(f.fecha),
     Entrada: f.entrada,
@@ -491,6 +517,7 @@ function descargarExcel() {
     'Horas totales': Number(r.horas.toFixed(2)),
     'Horas extra totales': Number(r.extra.toFixed(2)),
     Retardos: r.retardos,
+    Faltas: r.faltas,
     'Fuera de sucursal': r.fuera,
     'Dias por revisar': r.revisar,
   }));

@@ -245,3 +245,4 @@ alter policy registros_select_propio on registros using (puede_ver_empleado(tecn
 alter policy ubicaciones_select_propio on ubicaciones_tiempo_real using (puede_ver_empleado(tecnico_id));
 create policy sucursales_encargado_update on sucursales for update
   using (es_encargado_de(id)) with check (es_encargado_de(id));
+alter table sucursales add column if not exists telefono text;

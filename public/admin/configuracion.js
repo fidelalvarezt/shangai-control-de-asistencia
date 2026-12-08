@@ -85,7 +85,7 @@ function pintarSucursales() {
         <div class="sucursal-datos">
           <a href="${mapa}" target="_blank" rel="noopener" class="sucursal-nombre">${escaparHtml(s.nombre)}</a>
           <span>${horario} · ${s.usa_comida ? 'con comida' : 'sin comida'}</span>
-          <span>${s.direccion ? escaparHtml(s.direccion) + ' · ' : ''}${s.radio_m} m</span>
+          <span>${s.direccion ? escaparHtml(s.direccion) + ' · ' : ''}${s.telefono ? escaparHtml(s.telefono) + ' · ' : ''}${s.radio_m} m</span>
         </div>${acciones}
       </li>`;
   }).join('');
@@ -144,6 +144,7 @@ async function guardarSucursal(evento) {
   const fila = {
     nombre: document.getElementById('suc-nombre').value.trim(),
     direccion: document.getElementById('suc-direccion').value.trim() || null,
+    telefono: document.getElementById('suc-telefono').value.trim() || null,
     lat: coords.lat,
     lng: coords.lng,
     radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 150,
@@ -190,6 +191,7 @@ function editarSucursal(sucursal) {
   document.getElementById('suc-id').value = sucursal.id;
   document.getElementById('suc-nombre').value = sucursal.nombre;
   document.getElementById('suc-direccion').value = sucursal.direccion || '';
+  document.getElementById('suc-telefono').value = sucursal.telefono || '';
   document.getElementById('suc-coordenadas').value = `${sucursal.lat}, ${sucursal.lng}`;
   document.getElementById('suc-radio').value = sucursal.radio_m;
   document.getElementById('suc-entrada').value = sucursal.hora_entrada ? sucursal.hora_entrada.slice(0, 5) : '';

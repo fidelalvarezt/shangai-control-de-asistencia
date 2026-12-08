@@ -25,54 +25,47 @@
     <div class="inicio-header no-imprimir">
       <div>
         <h1>Reportes</h1>
-        <p class="fecha">Elige el periodo y toca "Ver reporte".</p>
+        <p class="fecha">Elige el periodo; el reporte se actualiza solo.</p>
       </div>
     </div>
 
-    <section class="inicio-panel no-imprimir">
-      <div class="panel-body">
-        <form id="form-reporte" class="formulario-alta">
-          <label>Periodo</label>
-          <div class="selector-periodo">
-            <label class="opcion-periodo">
-              <input type="radio" name="tipo-periodo" value="semana" checked />
-              Semana (lunes a sabado)
-            </label>
-            <label class="opcion-periodo">
-              <input type="radio" name="tipo-periodo" value="mes" />
-              Mes completo
-            </label>
+    <section class="filtros-reporte no-imprimir">
+      <form id="form-reporte">
+        <div class="filtro-fila">
+          <div class="segmento" role="radiogroup" aria-label="Periodo">
+            <label><input type="radio" name="tipo-periodo" value="semana" checked /><span>Semana</span></label>
+            <label><input type="radio" name="tipo-periodo" value="mes" /><span>Mes</span></label>
           </div>
-
-          <div id="campo-semana">
-            <label for="rep-fecha-semana">Cualquier dia de la semana</label>
-            <input type="date" id="rep-fecha-semana" />
+          <div class="navegador-periodo">
+            <button type="button" class="cal-nav" id="periodo-anterior" aria-label="Periodo anterior">&lsaquo;</button>
+            <span id="periodo-texto">—</span>
+            <button type="button" class="cal-nav" id="periodo-siguiente" aria-label="Periodo siguiente">&rsaquo;</button>
           </div>
+        </div>
 
-          <div id="campo-mes" hidden>
-            <label for="rep-mes">Mes</label>
-            <input type="month" id="rep-mes" />
-          </div>
-
-          <label for="rep-sucursal">Sucursal</label>
-          <select id="rep-sucursal">
-            <option value="">Todas las sucursales</option>
-          </select>
-
-          <label for="rep-tecnico">Empleado</label>
-          <select id="rep-tecnico">
+        <div class="filtro-fila">
+          <div class="chips-sucursal" id="chips-sucursal"></div>
+          <select id="rep-tecnico" class="select-compacto" aria-label="Empleado">
             <option value="">Todos los empleados</option>
           </select>
+        </div>
 
+        <!-- Campos reales que leen el periodo (se manejan con las flechas) -->
+        <div hidden>
+          <div id="campo-semana"><input type="date" id="rep-fecha-semana" /></div>
+          <div id="campo-mes"><input type="month" id="rep-mes" /></div>
+          <select id="rep-sucursal"><option value="">Todas las sucursales</option></select>
           <button type="submit" id="btn-generar-reporte">Ver reporte</button>
-        </form>
-        <p id="mensaje-reporte" class="mensaje-confirmacion" hidden></p>
-      </div>
+        </div>
+      </form>
+      <p id="mensaje-reporte" class="mensaje-confirmacion" hidden></p>
     </section>
+
+    <section id="tablero-reporte" class="tablero-reporte" hidden></section>
 
     <div id="barra-reporte" class="barra-reporte no-imprimir" hidden>
       <button type="button" id="btn-imprimir" class="btn-reporte"><i class="ti ti-printer" aria-hidden="true"></i> Imprimir</button>
-      <button type="button" id="btn-pdf" class="btn-reporte principal"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> Descargar PDF</button>
+      <button type="button" id="btn-pdf" class="btn-reporte principal"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> PDF</button>
       <button type="button" id="btn-excel" class="btn-reporte"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Excel</button>
     </div>
 

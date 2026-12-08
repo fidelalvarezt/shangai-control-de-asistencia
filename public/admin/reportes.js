@@ -16,20 +16,53 @@ async function iniciar() {
   todosLosTecnicos = await obtenerTodosLosTecnicos();
   pintarSelectorTecnicos();
 
-  document.querySelectorAll('input[name="tipo-periodo"]').forEach((radio) => {
-    radio.addEventListener('change', actualizarVisibilidadCampos);
-  });
-  actualizarVisibilidadCampos();
-
   const hoy = new Date();
   document.getElementById('rep-fecha-semana').value = formatoFechaISOLocal(hoy);
   document.getElementById('rep-mes').value = formatoFechaISOLocal(hoy).slice(0, 7);
+
+  document.querySelectorAll('input[name="tipo-periodo"]').forEach((radio) => {
+    radio.addEventListener('change', () => { actualizarVisibilidadCampos(); generarReporte(); });
+  });
+  document.getElementById('periodo-anterior').addEventListener('click', () => moverPeriodo(-1));
+  document.getElementById('periodo-siguiente').addEventListener('click', () => moverPeriodo(1));
+  document.getElementById('rep-tecnico').addEventListener('change', () => generarReporte());
 
   document.getElementById('form-reporte').addEventListener('submit', generarReporte);
   document.getElementById('btn-imprimir').addEventListener('click', imprimirReporte);
   document.getElementById('btn-pdf').addEventListener('click', descargarPdf);
   document.getElementById('btn-excel').addEventListener('click', descargarExcel);
   pintarSelectorSucursales();
+  actualizarVisibilidadCampos();
+  generarReporte();
+}
+
+// Flechas del periodo: una semana o un mes hacia atras / adelante.
+function moverPeriodo(delta) {
+  const tipo = document.querySelector('input[name="tipo-periodo"]:checked').value;
+  if (tipo === 'semana') {
+    const campo = document.getElementById('rep-fecha-semana');
+    const [a, m, d] = campo.value.split('-').map(Number);
+    campo.value = formatoFechaISOLocal(new Date(a, m - 1, d + delta * 7));
+  } else {
+    const campo = document.getElementById('rep-mes');
+    const [a, m] = campo.value.split('-').map(Number);
+    campo.value = formatoFechaISOLocal(new Date(a, m - 1 + delta, 1)).slice(0, 7);
+  }
+  actualizarVisibilidadCampos();
+  generarReporte();
+}
+
+function textoPeriodoCorto() {
+  const tipo = document.querySelector('input[name="tipo-periodo"]:checked').value;
+  if (tipo === 'semana') {
+    const [a, m, d] = document.getElementById('rep-fecha-semana').value.split('-').map(Number);
+    const r = rangoSemanaLaboral(new Date(a, m - 1, d));
+    const f = (x) => x.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
+    return `${f(r.inicio)} – ${f(r.ultimoDia)}`;
+  }
+  const [a, m] = document.getElementById('rep-mes').value.split('-').map(Number);
+  const t = new Date(a, m - 1, 1).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 function pintarSelectorTecnicos() {
@@ -51,8 +84,20 @@ function pintarSelectorSucursales() {
     opcion.textContent = sucursal.nombre;
     select.appendChild(opcion);
   }
-  // Un encargado solo ve su sucursal: no tiene caso el selector.
-  if (activas.length <= 1) select.previousElementSibling.hidden = select.hidden = true;
+  // Chips de sucursal (un encargado solo ve la suya: no se muestran).
+  const chips = document.getElementById('chips-sucursal');
+  if (activas.length <= 1) {
+    chips.hidden = true;
+  } else {
+    const opciones = [{ id: '', nombre: 'Todas' }, ...activas];
+    chips.innerHTML = opciones.map((o) => `<button type="button" class="chip${o.id === '' ? ' activo' : ''}" data-id="${o.id}">${escaparHtml(o.nombre)}</button>`).join('');
+    chips.querySelectorAll('.chip').forEach((chip) => chip.addEventListener('click', () => {
+      chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('activo', c === chip));
+      select.value = chip.dataset.id;
+      select.dispatchEvent(new Event('change'));
+      generarReporte();
+    }));
+  }
   select.addEventListener('change', () => {
     const elegido = select.value;
     const selectTecnico = document.getElementById('rep-tecnico');
@@ -69,6 +114,7 @@ function actualizarVisibilidadCampos() {
   const tipo = document.querySelector('input[name="tipo-periodo"]:checked').value;
   document.getElementById('campo-semana').hidden = tipo !== 'semana';
   document.getElementById('campo-mes').hidden = tipo !== 'mes';
+  document.getElementById('periodo-texto').textContent = textoPeriodoCorto();
 }
 
 // Lunes a sabado de la semana que contiene "fecha" (hora local). El domingo
@@ -127,8 +173,11 @@ function leerPeriodo() {
   };
 }
 
+let turnoReporte = 0;
+
 async function generarReporte(evento) {
-  evento.preventDefault();
+  if (evento) evento.preventDefault();
+  const miTurno = ++turnoReporte;
 
   const periodo = leerPeriodo();
   if (periodo.error) {
@@ -155,7 +204,9 @@ async function generarReporte(evento) {
 
   try {
     const idsTecnicos = tecnicosAIncluir.map((t) => t.id);
+    document.body.classList.add('reporte-cargando');
     const registros = await obtenerRegistrosEnRango(idsTecnicos, periodo.inicio, periodo.fin, true);
+    if (miTurno !== turnoReporte) return; // ya se pidio otro periodo
     const registrosPorTecnico = agruparPorTecnico(registros);
 
     const filas = [];
@@ -246,6 +297,7 @@ async function generarReporte(evento) {
       reporteActual = null;
       document.getElementById('hoja-reporte').hidden = true;
       document.getElementById('barra-reporte').hidden = true;
+      document.getElementById('tablero-reporte').hidden = true;
       mostrarMensajeReporte(`No hay registros en: ${periodo.etiqueta}.`, true);
       return;
     }
@@ -260,15 +312,16 @@ async function generarReporte(evento) {
       : 'Todas las sucursales';
 
     reporteActual = { periodo, filas, resumen, sucursal: sucursalElegida, generado: new Date() };
+    pintarTablero();
     pintarHojaReporte();
     document.getElementById('barra-reporte').hidden = false;
-    document.getElementById('barra-reporte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     console.error('Error generando el reporte:', error);
     mostrarMensajeReporte('No se pudo generar el reporte. Intenta de nuevo.', true);
   } finally {
     boton.disabled = false;
     boton.textContent = 'Ver reporte';
+    if (miTurno === turnoReporte) document.body.classList.remove('reporte-cargando');
   }
 }
 
@@ -364,6 +417,56 @@ function pintarHojaReporte() {
     <p class="hoja-nota">R = retardo. "Falta" = día laboral sin ninguna checada. "Fuera" = checó fuera de su sucursal. "Revisar" = checó sin internet, con GPS impreciso o falso: conviene confirmarlo.</p>
   `;
   hoja.hidden = false;
+}
+
+// Tablero visual arriba de la hoja: totales y una barra por empleado.
+function pintarTablero() {
+  const { resumen } = reporteActual;
+  const e = escaparHtml;
+  const t = resumen.reduce((acc, r) => {
+    acc.dias += r.dias; acc.retardos += r.retardos; acc.faltas += r.faltas;
+    acc.horas += r.horas; acc.extra += r.extra; acc.revisar += r.revisar + r.fuera;
+    return acc;
+  }, { dias: 0, retardos: 0, faltas: 0, horas: 0, extra: 0, revisar: 0 });
+  const asistencia = t.dias + t.faltas ? Math.round((t.dias / (t.dias + t.faltas)) * 100) : null;
+  const puntualidad = t.dias ? Math.round(((t.dias - t.retardos) / t.dias) * 100) : null;
+
+  const filas = resumen.map((r) => {
+    const total = r.dias + r.faltas || 1;
+    const ok = r.dias - r.retardos;
+    const tecnico = todosLosTecnicos.find((x) => x.nombre === r.nombre);
+    const pct = (n) => (n / total) * 100;
+    return `
+      <a class="tablero-persona" ${tecnico ? `href="/admin/tecnico.html?id=${encodeURIComponent(tecnico.id)}"` : ''}>
+        <div class="tablero-persona-nombre"><strong>${e(r.nombre)}</strong><span>${e(r.sucursal)}</span></div>
+        <div class="tablero-barra" title="${ok} a tiempo, ${r.retardos} retardos, ${r.faltas} faltas">
+          <i class="b-ok" style="width:${pct(ok)}%"></i><i class="b-ret" style="width:${pct(r.retardos)}%"></i><i class="b-falta" style="width:${pct(r.faltas)}%"></i>
+        </div>
+        <div class="tablero-persona-datos">
+          <span>${r.dias}<small>/${r.dias + r.faltas} días</small></span>
+          <span>${r.horas.toFixed(1)}<small> h</small></span>
+          ${r.revisar + r.fuera ? '<span class="tablero-alerta" title="Por revisar"><i class="ti ti-alert-triangle"></i>' + (r.revisar + r.fuera) + '</span>' : ''}
+        </div>
+      </a>`;
+  }).join('');
+
+  const tablero = document.getElementById('tablero-reporte');
+  tablero.innerHTML = `
+    <div class="perfil-kpis tablero-kpis">
+      <div class="perfil-kpi"><span class="perfil-kpi-valor">${asistencia != null ? asistencia + '%' : '—'}</span><span class="perfil-kpi-label">Asistencia</span></div>
+      <div class="perfil-kpi kpi-verde"><span class="perfil-kpi-valor">${puntualidad != null ? puntualidad + '%' : '—'}</span><span class="perfil-kpi-label">Puntualidad</span></div>
+      <div class="perfil-kpi kpi-amarillo"><span class="perfil-kpi-valor">${t.retardos}</span><span class="perfil-kpi-label">Retardos</span></div>
+      <div class="perfil-kpi kpi-rojo"><span class="perfil-kpi-valor">${t.faltas}</span><span class="perfil-kpi-label">Faltas</span></div>
+      <div class="perfil-kpi"><span class="perfil-kpi-valor">${Math.round(t.horas)}</span><span class="perfil-kpi-label">Horas</span></div>
+    </div>
+    <section class="inicio-panel">
+      <div class="inicio-panel-head">
+        <h2>Por empleado</h2>
+        <span class="tablero-leyenda"><span><i class="punto a-tiempo"></i>A tiempo</span><span><i class="punto retardo"></i>Retardo</span><span><i class="punto falta"></i>Falta</span></span>
+      </div>
+      <div class="tablero-lista">${filas}</div>
+    </section>`;
+  tablero.hidden = false;
 }
 
 function imprimirReporte() {

@@ -61,7 +61,7 @@ async function obtenerRegistrosEnRango(idsTecnicos, inicio, fin, estricto = fals
   for (let desde = 0; ; desde += TAMANO_PAGINA) {
     const { data, error } = await supabaseCliente
       .from('registros')
-      .select('id, tecnico_id, tipo, ts_servidor, lat, lng, precision_m, nota')
+      .select('id, tecnico_id, tipo, ts_servidor, lat, lng, precision_m, nota, sucursal_id, hora_entrada_turno, horas_jornada_turno, sin_internet, fuera_sucursal, por_revisar')
       .in('tecnico_id', idsTecnicos)
       .gte('ts_servidor', inicio.toISOString())
       .lt('ts_servidor', fin.toISOString())

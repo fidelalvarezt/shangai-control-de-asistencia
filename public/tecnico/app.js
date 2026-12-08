@@ -447,8 +447,10 @@ async function manejarClicBoton() {
   const requiereSucursal = accion === 'entrada' || accion === 'salida';
   const ubicacion = requiereSucursal ? await obtenerUbicacionPrecisa() : await obtenerUbicacion();
 
+  let avisoRevisar = '';
   if (requiereSucursal) {
     const verificacion = verificarUbicacionParaChecar(ubicacion, perfil);
+    if (verificacion.revisar) avisoRevisar = ' Tu GPS estaba impreciso: la oficina lo revisará.';
     if (!verificacion.ok) {
       procesando = false;
       boton.disabled = false;
@@ -486,7 +488,7 @@ async function manejarClicBoton() {
     );
     intentarSincronizar();
   } else {
-    mostrarMensaje(`${ETIQUETAS_CONFIRMACION[accion]} ${formatoHora(data.ts_servidor)}`, false);
+    mostrarMensaje(`${ETIQUETAS_CONFIRMACION[accion]} ${formatoHora(data.ts_servidor)}${avisoRevisar}`, !!avisoRevisar);
   }
 }
 

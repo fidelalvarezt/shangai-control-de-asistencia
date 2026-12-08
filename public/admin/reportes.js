@@ -174,20 +174,29 @@ async function generarReporte(evento) {
         extra: 0,
         retardos: 0,
         fuera: 0,
+        revisar: 0,
       };
 
       for (const clave of claves) {
-        const resumenDia = calcularResumenDia(porDia[clave], horario.horas_jornada);
+        // Se usa el horario y la sucursal que la persona tenia ESE dia (guardados en
+        // la checada). Si la checada es vieja y no los trae, se usa la configuracion actual.
+        const primera = porDia[clave].find((r) => r.tipo === 'entrada') || porDia[clave][0];
+        const jornadaDia = primera && primera.horas_jornada_turno != null ? Number(primera.horas_jornada_turno) : horario.horas_jornada;
+        const horaEntradaDia = (primera && primera.hora_entrada_turno) || horario.hora_entrada;
+        const sucursalDia = primera && primera.sucursal_id
+          ? (sucursalesCache.find((x) => x.id === primera.sucursal_id) || horario.sucursal)
+          : horario.sucursal;
+        const resumenDia = calcularResumenDia(porDia[clave], jornadaDia);
         const [anio, mes, dia] = clave.split('-').map(Number);
         const fecha = new Date(anio, mes - 1, dia);
-        const esRetardo = !!(resumenDia.entrada && esEntradaConRetardo(resumenDia.entrada.ts_servidor, horario.hora_entrada));
+        const esRetardo = !!(resumenDia.entrada && esEntradaConRetardo(resumenDia.entrada.ts_servidor, horaEntradaDia));
         const comidaOmitida = resumenDia.inicioComida && resumenDia.inicioComida.nota === NOTA_COMIDA_OMITIDA;
         const fuera = [resumenDia.entrada, resumenDia.salida].some((r) => estaFuera(r));
 
         filas.push({
           tecnico: tecnico.nombre,
           categoria: tecnico.categoria ? (ETIQUETAS_CATEGORIA[tecnico.categoria] || tecnico.categoria) : '',
-          sucursal: horario.sucursal ? horario.sucursal.nombre : '',
+          sucursal: sucursalDia ? sucursalDia.nombre : '',
           fecha,
           clave,
           entrada: horaDe(resumenDia.entrada),
@@ -199,6 +208,7 @@ async function generarReporte(evento) {
           horas: resumenDia.salida ? resumenDia.horasTrabajadas : null,
           extra: resumenDia.horasExtra > 0 ? resumenDia.horasExtra : 0,
           fuera,
+          revisar: motivosRevisar(porDia[clave]),
         });
 
         const r = resumenPorTecnico[tecnico.id];
@@ -207,6 +217,7 @@ async function generarReporte(evento) {
         r.extra += resumenDia.horasExtra || 0;
         if (esRetardo) r.retardos += 1;
         if (fuera) r.fuera += 1;
+        if (filas[filas.length - 1].revisar) r.revisar += 1;
       }
     }
 
@@ -250,8 +261,22 @@ function comidaTexto(f) {
   return f.inicioComida + ' - ' + (f.finComida || '…');
 }
 
+// Marcas que la oficina debe revisar en un dia: checadas sin internet, GPS
+// impreciso, ubicacion simulada u hora del celular no valida.
+function motivosRevisar(registrosDelDia) {
+  const motivos = new Set();
+  for (const r of registrosDelDia) {
+    if (r.sin_internet) motivos.add('Sin internet');
+    if (r.por_revisar) r.por_revisar.split(',').forEach((m) => motivos.add(m.trim()));
+  }
+  const bonitos = { 'Ubicacion simulada': 'GPS falso', 'Hora del celular no valida': 'Hora no válida' };
+  return [...motivos].map((m) => bonitos[m] || m).join(', ');
+}
+
 function estaFuera(registro) {
   if (!registro) return false;
+  if (registro.fuera_sucursal) return true;
+  if (registro.hora_entrada_turno !== undefined && registro.sucursal_id !== undefined && registro.hora_entrada_turno !== null) return false;
   if (registro.nota && registro.nota.includes('FUERA DE SUCURSAL')) return true;
   return registro.lat != null && !sucursalDelRegistro(registro.lat, registro.lng, registro.precision_m);
 }
@@ -272,7 +297,7 @@ function pintarHojaReporte() {
       <td>${e(r.nombre)}</td><td>${e(r.sucursal)}</td>
       <td class="num">${r.dias}</td><td class="num">${r.horas.toFixed(2)}</td>
       <td class="num">${r.extra > 0 ? r.extra.toFixed(2) : ''}</td>
-      <td class="num">${r.retardos || ''}</td><td class="num">${r.fuera || ''}</td>
+      <td class="num">${r.retardos || ''}</td><td class="num">${r.fuera || ''}</td><td class="num">${r.revisar || ''}</td>
     </tr>`).join('');
   const filasDetalle = filas.map((f) => `
     <tr>
@@ -282,6 +307,7 @@ function pintarHojaReporte() {
       <td>${e(f.salida)}</td>
       <td class="num">${horasTexto(f.horas)}</td>
       <td>${f.fuera ? '<span class="marca-fuera">Fuera</span>' : e(f.marcoEn)}</td>
+      <td>${f.revisar ? '<span class="marca-revisar">' + e(f.revisar) + '</span>' : ''}</td>
     </tr>`).join('');
 
   const hoja = document.getElementById('hoja-reporte');
@@ -298,7 +324,7 @@ function pintarHojaReporte() {
     <h3>Resumen</h3>
     <div class="tabla-scroll">
       <table class="tabla-reporte">
-        <thead><tr><th>Empleado</th><th>Sucursal</th><th>Días</th><th>Horas</th><th>Extra</th><th>Retardos</th><th>Fuera</th></tr></thead>
+        <thead><tr><th>Empleado</th><th>Sucursal</th><th>Días</th><th>Horas</th><th>Extra</th><th>Retardos</th><th>Fuera</th><th>Revisar</th></tr></thead>
         <tbody>${filasResumen}</tbody>
       </table>
     </div>
@@ -306,11 +332,11 @@ function pintarHojaReporte() {
     <h3>Detalle por día</h3>
     <div class="tabla-scroll">
       <table class="tabla-reporte">
-        <thead><tr><th>Empleado</th><th>Fecha</th><th>Entrada</th><th>Comida</th><th>Salida</th><th>Horas</th><th>Checó en</th></tr></thead>
+        <thead><tr><th>Empleado</th><th>Fecha</th><th>Entrada</th><th>Comida</th><th>Salida</th><th>Horas</th><th>Checó en</th><th>Revisar</th></tr></thead>
         <tbody>${filasDetalle}</tbody>
       </table>
     </div>
-    <p class="hoja-nota">R = retardo. "Fuera" = checó fuera de su sucursal o sin GPS.</p>
+    <p class="hoja-nota">R = retardo. "Fuera" = checó fuera de su sucursal. "Revisar" = checó sin internet, con GPS impreciso o falso: conviene confirmarlo.</p>
   `;
   hoja.hidden = false;
 }
@@ -361,8 +387,8 @@ function construirPdf() {
   doc.autoTable({
     ...estilo,
     startY: 38,
-    head: [['Empleado', 'Sucursal', 'Días', 'Horas', 'Extra', 'Retardos', 'Fuera']],
-    body: resumen.map((r) => [r.nombre, r.sucursal, r.dias, r.horas.toFixed(2), r.extra > 0 ? r.extra.toFixed(2) : '', r.retardos || '', r.fuera || '']),
+    head: [['Empleado', 'Sucursal', 'Días', 'Horas', 'Extra', 'Retardos', 'Fuera', 'Revisar']],
+    body: resumen.map((r) => [r.nombre, r.sucursal, r.dias, r.horas.toFixed(2), r.extra > 0 ? r.extra.toFixed(2) : '', r.retardos || '', r.fuera || '', r.revisar || '']),
   });
 
   let y = doc.lastAutoTable.finalY + 9;
@@ -372,7 +398,7 @@ function construirPdf() {
   doc.autoTable({
     ...estilo,
     startY: y + 2,
-    head: [['Empleado', 'Fecha', 'Entrada', 'Comida', 'Salida', 'Horas', 'Checó en']],
+    head: [['Empleado', 'Fecha', 'Entrada', 'Comida', 'Salida', 'Horas', 'Checó en', 'Revisar']],
     body: filas.map((f) => [
       f.tecnico,
       fechaCorta(f.fecha),
@@ -381,11 +407,15 @@ function construirPdf() {
       f.salida,
       horasTexto(f.horas),
       f.fuera ? 'Fuera' : f.marcoEn,
+      f.revisar,
     ]),
     didParseCell: (datos) => {
       if (datos.section === 'body' && datos.column.index === 6 && datos.cell.raw === 'Fuera') {
         datos.cell.styles.textColor = [215, 25, 31];
         datos.cell.styles.fontStyle = 'bold';
+      }
+      if (datos.section === 'body' && datos.column.index === 7 && datos.cell.raw) {
+        datos.cell.styles.textColor = [150, 90, 0];
       }
       if (datos.section === 'body' && datos.column.index === 2 && String(datos.cell.raw).includes('(R)')) {
         datos.cell.styles.textColor = [180, 110, 0];
@@ -398,7 +428,7 @@ function construirPdf() {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(110, 110, 110);
-  doc.text('(R) = retardo. "Fuera" = checó fuera de su sucursal o sin GPS.', 14, y);
+  doc.text('(R) = retardo. "Fuera" = checó fuera de su sucursal. "Revisar" = sin internet, GPS impreciso o falso.', 14, y);
 
   const paginas = doc.internal.getNumberOfPages();
   for (let i = 1; i <= paginas; i++) {
@@ -452,6 +482,7 @@ function descargarExcel() {
     Salida: f.salida,
     'Horas trabajadas': f.horas != null ? Number(f.horas.toFixed(2)) : '',
     'Horas extra': f.extra > 0 ? Number(f.extra.toFixed(2)) : '',
+    Revisar: f.revisar,
   }));
   const filasResumen = resumen.map((r) => ({
     Tecnico: r.nombre,
@@ -461,6 +492,7 @@ function descargarExcel() {
     'Horas extra totales': Number(r.extra.toFixed(2)),
     Retardos: r.retardos,
     'Fuera de sucursal': r.fuera,
+    'Dias por revisar': r.revisar,
   }));
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasResumen), 'Resumen');

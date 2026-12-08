@@ -2064,3 +2064,4 @@ input {
   .tabla-reporte tr { page-break-inside: avoid; }
   .hoja-logo, .marca-retardo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.marca-revisar { color: #965a00; font-weight: 700; font-size: 12px; }

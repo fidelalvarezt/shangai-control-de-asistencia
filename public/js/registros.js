@@ -56,6 +56,7 @@ function construirRegistro(tecnicoId, tipo, ubicacion, notaExtra) {
     lat: ubicacion.lat ?? null,
     lng: ubicacion.lng ?? null,
     precision_m: ubicacion.precision_m ?? null,
+    ubicacion_simulada: !!ubicacion.simulada,
     nota: notaExtra || notaAutomatica,
   };
 }

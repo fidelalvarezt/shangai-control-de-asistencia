@@ -317,3 +317,107 @@ create policy solicitudes_ubicacion_select_propio on solicitudes_ubicacion
   for select to authenticated using (tecnico_id = auth.uid());
 grant select on solicitudes_ubicacion to authenticated;
 grant all on solicitudes_ubicacion to service_role;
+-- ===== Segunda revision: historial fijo, sin internet, GPS falso e impreciso =====
+-- Cada checada guarda la sucursal y el horario que tenia la persona ESE dia, y sus
+-- marcas (sin internet, fuera de sucursal, por revisar). Asi los reportes viejos no
+-- cambian si despues se modifica la sucursal o el horario.
+alter table registros add column if not exists sucursal_id uuid references sucursales(id) on delete set null;
+alter table registros add column if not exists hora_entrada_turno time;
+alter table registros add column if not exists horas_jornada_turno numeric;
+alter table registros add column if not exists usa_comida_turno boolean;
+alter table registros add column if not exists sin_internet boolean not null default false;
+alter table registros add column if not exists fuera_sucursal boolean not null default false;
+alter table registros add column if not exists ubicacion_simulada boolean not null default false;
+alter table registros add column if not exists por_revisar text;
+
+create or replace function registros_forzar_hora() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_suc record;
+  v_perfil_suc uuid;
+  v_dist double precision;
+  v_prec double precision;
+  v_hay boolean := false;
+  v_ok boolean := false;
+  v_dudoso boolean := false;
+  v_motivos text[] := '{}';
+  v_general record;
+  v_asignada record;
+begin
+  if auth.uid() is null then
+    return new; -- service role (alta manual del admin): se respeta tal cual
+  end if;
+
+  -- 1) Hora oficial. Sin internet se acepta la hora del celular solo si tiene
+  --    menos de 4 horas y no es futura; si no, la hora de llegada y "por revisar".
+  new.ts_servidor := now();
+  new.sin_internet := (new.origen = 'offline');
+  if new.origen = 'offline' then
+    if new.ts_dispositivo is not null
+       and new.ts_dispositivo <= now() + interval '2 minutes'
+       and new.ts_dispositivo >= now() - interval '4 hours' then
+      new.ts_servidor := least(new.ts_dispositivo, now());
+    else
+      v_motivos := array_append(v_motivos, 'Hora del celular no valida'::text);
+    end if;
+  end if;
+
+  -- 2) Foto del turno de ese dia: sucursal asignada y su horario (o el general).
+  select sucursal_id into v_perfil_suc from perfiles where id = new.tecnico_id;
+  select hora_entrada, horas_jornada into v_general from configuracion_empresa where id = 1;
+  new.sucursal_id := v_perfil_suc;
+  new.hora_entrada_turno := v_general.hora_entrada;
+  new.horas_jornada_turno := coalesce(v_general.horas_jornada, 8);
+  new.usa_comida_turno := false;
+  if v_perfil_suc is not null then
+    select hora_entrada, horas_jornada, usa_comida into v_asignada from sucursales where id = v_perfil_suc;
+    if found then
+      new.hora_entrada_turno := coalesce(v_asignada.hora_entrada, v_general.hora_entrada);
+      new.horas_jornada_turno := coalesce(v_asignada.horas_jornada, v_general.horas_jornada, 8);
+      new.usa_comida_turno := coalesce(v_asignada.usa_comida, false);
+    end if;
+  end if;
+
+  -- 3) Ubicacion (solo entrada y salida).
+  if new.tipo in ('entrada', 'salida') then
+    v_prec := coalesce(new.precision_m, 0);
+    for v_suc in
+      select lat, lng, coalesce(radio_gps_m, 9) as radio from sucursales
+      where activa and lat is not null and lng is not null
+        and (v_perfil_suc is null or id = v_perfil_suc)
+    loop
+      v_hay := true;
+      if new.lat is not null and new.lng is not null then
+        v_dist := 2 * 6371000 * asin(sqrt(
+          power(sin(radians(new.lat - v_suc.lat) / 2), 2) +
+          cos(radians(v_suc.lat)) * cos(radians(new.lat)) *
+          power(sin(radians(new.lng - v_suc.lng) / 2), 2)));
+        if v_dist <= v_suc.radio + least(v_prec, 25) then
+          v_ok := true;
+        elsif v_prec > 25 and v_prec <= 200 and v_dist <= v_suc.radio + v_prec then
+          v_dudoso := true; -- bajo techo: el GPS falla, pero puede estar en el local
+        end if;
+      end if;
+    end loop;
+
+    if new.ubicacion_simulada then
+      new.fuera_sucursal := true;
+      v_motivos := array_append(v_motivos, 'Ubicacion simulada'::text);
+    elsif v_hay and not v_ok then
+      if v_dudoso then
+        v_motivos := array_append(v_motivos, 'GPS impreciso'::text);
+      else
+        new.fuera_sucursal := true;
+      end if;
+    end if;
+    if new.fuera_sucursal then
+      new.nota := case when new.nota is null or new.nota = '' then 'FUERA DE SUCURSAL'
+                       when new.nota like '%FUERA DE SUCURSAL%' then new.nota
+                       else new.nota || ' · FUERA DE SUCURSAL' end;
+    end if;
+  end if;
+
+  new.por_revisar := case when array_length(v_motivos, 1) > 0 then array_to_string(v_motivos, ', ') else null end;
+  return new;
+end $$;
+revoke execute on function registros_forzar_hora() from public, anon;

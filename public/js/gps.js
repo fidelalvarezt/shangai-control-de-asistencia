@@ -29,6 +29,18 @@ function obtenerUbicacion(tiempoLimiteMs = 15000) {
 // queda con la lectura mas precisa (la primera suele ser burda). Termina antes si
 // ya tiene una lectura buena.
 function obtenerUbicacionPrecisa(tiempoMaximoMs = 12000, precisionBuenaM = 15) {
+  // En el APK se usa el GPS nativo, que ademas avisa si la ubicacion es simulada.
+  const nativo = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+    && window.Capacitor.Plugins && window.Capacitor.Plugins.UbicacionSegura;
+  if (nativo) {
+    return Promise.race([
+      nativo.obtener().then(
+        (r) => ({ lat: r.lat, lng: r.lng, precision_m: Math.round(r.precision), simulada: !!r.simulada }),
+        (e) => ({ error: String(e && e.message || e).includes('permiso') ? 'permiso_denegado' : 'no_disponible' })
+      ),
+      new Promise((resolve) => setTimeout(() => resolve({ error: 'no_disponible' }), tiempoMaximoMs + 8000)),
+    ]);
+  }
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
       resolve({ error: 'sin_soporte' });
@@ -81,13 +93,26 @@ function verificarUbicacionParaChecar(ubicacion, persona) {
   );
   if (candidatas.length === 0) return { ok: true };
 
+  if (ubicacion.simulada) {
+    return {
+      ok: false,
+      mensaje: 'Tu celular está usando una ubicación falsa (app de GPS simulado). Desactívala para poder checar.',
+    };
+  }
+
   let masCercana = null;
+  let dudosa = false;
+  const precision = Number(ubicacion.precision_m) || 0;
   for (const sucursal of candidatas) {
     const distancia = distanciaEnMetros(ubicacion.lat, ubicacion.lng, sucursal.lat, sucursal.lng);
-    const margen = Math.min(Number(ubicacion.precision_m) || 0, MARGEN_GPS_MAXIMO);
-    if (distancia <= Number(sucursal.radio_m) + margen) return { ok: true, sucursal };
+    const radio = Number(sucursal.radio_m);
+    if (distancia <= radio + Math.min(precision, MARGEN_GPS_MAXIMO)) return { ok: true, sucursal };
+    // Bajo techo el GPS falla mucho: si el error cubre la sucursal, se deja checar
+    // y queda "por revisar" para la oficina.
+    if (precision > MARGEN_GPS_MAXIMO && precision <= 200 && distancia <= radio + precision) dudosa = true;
     if (!masCercana || distancia < masCercana.distancia) masCercana = { sucursal, distancia };
   }
+  if (dudosa) return { ok: true, revisar: 'GPS impreciso', sucursal: masCercana.sucursal };
   const senalDebil = Number(ubicacion.precision_m) > 30
     ? ' Tu señal de GPS es débil: sal a un lugar abierto, espera unos segundos e intenta de nuevo.'
     : '';

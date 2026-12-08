@@ -70,7 +70,16 @@ async function obtenerAdminDesdeToken(req) {
     .eq('id', user.id)
     .single();
 
-  return perfil && perfil.rol === 'admin' ? user : null;
+  if (!perfil || !['admin', 'superadmin'].includes(perfil.rol)) return null;
+  user.rol = perfil.rol;
+  return user;
+}
+
+// Dominio reservado (RFC 2606) para cuentas que entran con nombre de usuario.
+const DOMINIO_USUARIOS = 'usuarios.example.com';
+function correoDesdeUsuario(texto) {
+  const limpio = String(texto || '').trim().toLowerCase();
+  return limpio.includes('@') ? limpio : `${limpio}@${DOMINIO_USUARIOS}`;
 }
 
 // Crea la cuenta de acceso de un tecnico nuevo (solo un admin puede hacerlo).
@@ -86,11 +95,24 @@ app.post('/api/tecnicos', async (req, res) => {
     return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
   }
 
-  const { nombre, correo, contrasena, categoria } = req.body || {};
+  const { nombre, correo: correoOUsuario, contrasena, categoria } = req.body || {};
+  const rolNuevo = (req.body && req.body.rol) || 'tecnico';
 
-  if (!nombre || !correo || !contrasena) {
-    return res.status(400).json({ error: 'Falta nombre, correo o contrasena.' });
+  if (!nombre || !correoOUsuario || !contrasena) {
+    return res.status(400).json({ error: 'Falta nombre, usuario o contrasena.' });
   }
+  if (!['tecnico', 'admin'].includes(rolNuevo)) {
+    return res.status(400).json({ error: 'Rol invalido.' });
+  }
+  // Solo el usuario principal (superadmin, el desarrollador) crea administradores.
+  if (rolNuevo === 'admin' && admin.rol !== 'superadmin') {
+    return res.status(403).json({ error: 'Solo el usuario principal puede crear administradores.' });
+  }
+  if (!correoOUsuario.includes('@') && !/^[a-z0-9._-]{3,30}$/i.test(correoOUsuario.trim())) {
+    return res.status(400).json({ error: 'El usuario solo puede tener letras, numeros, punto, guion y guion bajo (3 a 30).' });
+  }
+  const correo = correoDesdeUsuario(correoOUsuario);
+  const usuario = correoOUsuario.includes('@') ? null : correoOUsuario.trim().toLowerCase();
   if (contrasena.length < 8) {
     return res.status(400).json({ error: 'La contrasena debe tener al menos 8 caracteres.' });
   }
@@ -107,7 +129,7 @@ app.post('/api/tecnicos', async (req, res) => {
 
   if (errorCrear) {
     const mensaje = errorCrear.message.includes('already been registered')
-      ? 'Ese correo ya tiene una cuenta.'
+      ? 'Ese usuario o correo ya tiene una cuenta.'
       : errorCrear.message;
     return res.status(400).json({ error: mensaje });
   }
@@ -115,9 +137,10 @@ app.post('/api/tecnicos', async (req, res) => {
   const { error: errorPerfil } = await clienteAdmin.from('perfiles').insert({
     id: nuevoUsuario.user.id,
     nombre,
-    rol: 'tecnico',
+    usuario,
+    rol: rolNuevo,
     activo: true,
-    categoria: categoria || null,
+    categoria: rolNuevo === 'tecnico' ? (categoria || null) : null,
   });
 
   if (errorPerfil) {
@@ -126,7 +149,7 @@ app.post('/api/tecnicos', async (req, res) => {
     return res.status(400).json({ error: 'No se pudo crear el perfil: ' + errorPerfil.message });
   }
 
-  res.json({ id: nuevoUsuario.user.id, nombre, correo });
+  res.json({ id: nuevoUsuario.user.id, nombre, correo, usuario, rol: rolNuevo });
 });
 
 // Elimina definitivamente la cuenta de un tecnico (solo admin).
@@ -147,6 +170,14 @@ app.delete('/api/tecnicos/:id', async (req, res) => {
   }
 
   const idTecnico = req.params.id;
+
+  const { data: perfilBorrar } = await clienteAdmin.from('perfiles').select('rol').eq('id', idTecnico).single();
+  if (perfilBorrar && perfilBorrar.rol === 'superadmin') {
+    return res.status(403).json({ error: 'El usuario principal no se puede eliminar.' });
+  }
+  if (perfilBorrar && perfilBorrar.rol === 'admin' && admin.rol !== 'superadmin') {
+    return res.status(403).json({ error: 'Solo el usuario principal puede eliminar administradores.' });
+  }
 
   const { count, error: errorConteo } = await clienteAdmin
     .from('registros')

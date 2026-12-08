@@ -46,7 +46,10 @@ formulario.addEventListener('submit', async (evento) => {
   btnEntrar.disabled = true;
   mensajeCargando.hidden = false;
 
-  const correo = document.getElementById('correo').value.trim();
+  // Se puede entrar con nombre de usuario (sin @): por dentro se guarda como
+  // usuario@usuarios.example.com, un dominio reservado que nunca recibe correos.
+  let correo = document.getElementById('correo').value.trim().toLowerCase();
+  if (correo && !correo.includes('@')) correo = `${correo}@usuarios.example.com`;
   const clave = document.getElementById('clave').value;
 
   const { error } = await supabaseCliente.auth.signInWithPassword({
@@ -57,7 +60,7 @@ formulario.addEventListener('submit', async (evento) => {
   if (error) {
     mensajeCargando.hidden = true;
     btnEntrar.disabled = false;
-    mostrarError('Correo o contrasena incorrectos.');
+    mostrarError('Usuario o contrasena incorrectos.');
     return;
   }
 

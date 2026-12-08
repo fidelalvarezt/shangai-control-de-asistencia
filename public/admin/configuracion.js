@@ -3,7 +3,7 @@
 // Tambien administra las sucursales (tabla "sucursales").
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
   if (!perfilAdmin) return;
 
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
@@ -15,8 +15,16 @@ async function iniciar() {
   document.getElementById('btn-cancelar-sucursal').addEventListener('click', limpiarFormularioSucursal);
   document.getElementById('lista-sucursales').addEventListener('click', manejarClickSucursal);
 
-  esAdmin = perfilAdmin.rol === 'admin';
+  esAdmin = perfilAdmin.rol === 'admin' || perfilAdmin.rol === 'superadmin';
+  esSuperadmin = perfilAdmin.rol === 'superadmin';
   if (!esAdmin) document.getElementById('form-sucursal').hidden = true;
+
+  document.getElementById('form-mi-clave').addEventListener('submit', cambiarMiClave);
+  if (esSuperadmin) {
+    document.getElementById('panel-administradores').hidden = false;
+    document.getElementById('form-nuevo-admin').addEventListener('submit', manejarAltaAdmin);
+    cargarAdministradores();
+  }
 
   await cargarConfiguracion();
   pintarSucursales();
@@ -33,6 +41,7 @@ async function cargarConfiguracion() {
 // ---------- Sucursales ----------
 
 let esAdmin = false;
+let esSuperadmin = false;
 
 function pintarSucursales() {
   const lista = document.getElementById('lista-sucursales');
@@ -257,7 +266,7 @@ async function manejarAltaTecnico(evento) {
 
     mostrarMensaje(
       'mensaje-alta',
-      `Cuenta creada para ${nombre}. Correo: ${correo} - Contrasena temporal: ${contrasena} ` +
+      `Cuenta creada para ${nombre}. Usuario: ${correo} - Contrasena temporal: ${contrasena} ` +
       `(compartesela para que entre por primera vez; luego la puede cambiar).`,
       false
     );
@@ -268,6 +277,74 @@ async function manejarAltaTecnico(evento) {
     boton.disabled = false;
     boton.textContent = 'Crear cuenta de tecnico';
   }
+}
+
+// ---------- Administradores (solo usuario principal) ----------
+
+async function cargarAdministradores() {
+  const { data } = await supabaseCliente
+    .from('perfiles')
+    .select('id, nombre, usuario, rol, activo')
+    .in('rol', ['admin', 'superadmin'])
+    .order('nombre');
+  const lista = document.getElementById('lista-admins');
+  lista.innerHTML = (data || []).map((p) => `
+    <li class="sucursal-item">
+      <div class="sucursal-datos">
+        <strong>${escaparHtml(p.nombre)}</strong>
+        <span>${p.usuario ? escaparHtml(p.usuario) + ' · ' : ''}${p.rol === 'superadmin' ? 'Usuario principal' : 'Administrador'}${p.activo ? '' : ' · inactivo'}</span>
+      </div>
+    </li>`).join('');
+}
+
+async function manejarAltaAdmin(evento) {
+  evento.preventDefault();
+  const nombre = document.getElementById('na-nombre').value.trim();
+  const usuario = document.getElementById('na-usuario').value.trim().toLowerCase();
+  const contrasena = generarContrasenaTemporal();
+  const boton = document.getElementById('btn-crear-admin');
+  boton.disabled = true;
+
+  const { data: { session } } = await supabaseCliente.auth.getSession();
+  try {
+    const respuesta = await fetch('/api/tecnicos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ nombre, correo: usuario, contrasena, rol: 'admin' }),
+    });
+    const resultado = await respuesta.json();
+    if (!respuesta.ok) {
+      mostrarMensajeFijo('mensaje-admin', resultado.error || 'No se pudo crear.', true);
+      return;
+    }
+    mostrarMensajeFijo('mensaje-admin',
+      `Administrador creado. Usuario: ${usuario} - Contrasena temporal: ${contrasena} (que la cambie al entrar, en Configuracion).`, false);
+    document.getElementById('form-nuevo-admin').reset();
+    cargarAdministradores();
+  } catch (e) {
+    mostrarMensajeFijo('mensaje-admin', 'No se pudo conectar con el servidor.', true);
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+function mostrarMensajeFijo(idElemento, texto, esError) {
+  const caja = document.getElementById(idElemento);
+  caja.textContent = texto;
+  caja.className = esError ? 'mensaje-confirmacion advertencia' : 'mensaje-confirmacion exito';
+  caja.hidden = false;
+}
+
+async function cambiarMiClave(evento) {
+  evento.preventDefault();
+  const nueva = document.getElementById('mi-clave').value;
+  if (nueva.length < 8) {
+    mostrarMensaje('mensaje-clave', 'Minimo 8 caracteres.', true);
+    return;
+  }
+  const { error } = await supabaseCliente.auth.updateUser({ password: nueva });
+  mostrarMensaje('mensaje-clave', error ? 'No se pudo cambiar: ' + error.message : 'Contrasena cambiada.', !!error);
+  if (!error) document.getElementById('form-mi-clave').reset();
 }
 
 iniciar();

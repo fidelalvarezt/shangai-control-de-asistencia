@@ -161,3 +161,38 @@ alter function public.registros_forzar_hora() set search_path = public;
 alter function public.bloquear_cambios() set search_path = public;
 revoke execute on function public.mi_rol() from anon, public;
 grant execute on function public.mi_rol() to authenticated;
+
+-- ===== Usuario principal (superadmin, el desarrollador) =====
+-- Control total. Los administradores del cliente no pueden verlo cambiar,
+-- borrarlo ni crear otros administradores. Entra con nombre de usuario:
+-- por dentro su correo es <usuario>@usuarios.example.com (dominio reservado).
+alter type rol add value if not exists 'superadmin';
+alter table perfiles add column if not exists usuario text unique;
+-- (en una base nueva, ejecuta lo siguiente en otra corrida despues del ALTER TYPE)
+create or replace function public.es_admin()
+returns boolean language sql stable security definer set search_path to 'public' as $$
+  select coalesce((select rol in ('admin', 'superadmin') from perfiles where id = auth.uid()), false)
+$$;
+revoke execute on function public.es_admin() from anon, public;
+grant execute on function public.es_admin() to authenticated;
+alter policy perfiles_select on perfiles using (id = auth.uid() or es_admin());
+alter policy perfiles_admin_all on perfiles using (mi_rol() = 'superadmin') with check (mi_rol() = 'superadmin');
+alter policy perfiles_admin_all on perfiles rename to perfiles_superadmin_all;
+create policy perfiles_admin_insert on perfiles for insert
+  with check (mi_rol() = 'admin' and rol in ('tecnico', 'supervisor'));
+create policy perfiles_admin_update on perfiles for update
+  using (mi_rol() = 'admin' and rol <> 'superadmin')
+  with check (mi_rol() = 'admin' and rol <> 'superadmin' and (rol in ('tecnico', 'supervisor') or id = auth.uid()));
+create policy perfiles_admin_delete on perfiles for delete
+  using (mi_rol() = 'admin' and rol in ('tecnico', 'supervisor'));
+alter policy registros_select_propio on registros
+  using (tecnico_id = auth.uid() or mi_rol() in ('admin', 'superadmin', 'supervisor'));
+alter policy ubicaciones_select_propio on ubicaciones_tiempo_real
+  using (tecnico_id = auth.uid() or mi_rol() in ('admin', 'superadmin', 'supervisor'));
+alter policy suscripciones_select_propio on suscripciones_push using (tecnico_id = auth.uid() or es_admin());
+alter policy configuracion_update_admin on configuracion_empresa using (es_admin()) with check (es_admin());
+alter policy configuracion_insert_admin on configuracion_empresa with check (es_admin());
+alter policy retardos_select_admin on notificaciones_retardo_enviadas using (es_admin());
+alter policy sucursales_admin_insert on sucursales with check (es_admin());
+alter policy sucursales_admin_update on sucursales using (es_admin()) with check (es_admin());
+alter policy sucursales_admin_delete on sucursales using (es_admin());

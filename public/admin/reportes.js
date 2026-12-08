@@ -7,7 +7,7 @@ let configEmpresa = null;
 let todosLosTecnicos = [];
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
   if (!perfilAdmin) return;
 
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);

@@ -9,7 +9,7 @@ let todosLosTecnicosCache = [];
 let fechaResumenSeleccionada = new Date();
 
 async function iniciar() {
-  perfilAdmin = await requerirSesion(['admin', 'supervisor']);
+  perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
   if (!perfilAdmin) return;
 
   document.getElementById('saludo-admin').textContent = `Hola, ${perfilAdmin.nombre}`;

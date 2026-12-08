@@ -8,7 +8,7 @@ let configEmpresa = null;
 let fechaHistorialSeleccionada = new Date();
 
 async function iniciar() {
-  const perfilAdmin = await requerirSesion(['admin', 'supervisor']);
+  const perfilAdmin = await requerirSesion(['superadmin', 'admin', 'supervisor']);
   if (!perfilAdmin) return;
 
   const parametros = new URLSearchParams(window.location.search);

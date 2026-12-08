@@ -2239,7 +2239,7 @@ input {
   .dash-punto { grid-row: 1 / span 2; }
 }
 @media (max-width: 640px) {
-  .barra-reporte { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .barra-reporte { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .btn-reporte { justify-content: center; padding: 10px 6px; font-size: 14px; }
   .hoja-reporte { padding: 14px; }
   .hoja-encabezado { flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -2317,7 +2317,7 @@ input {
 @media (max-width: 480px) {
   .perfil-reporte-fila .btn-reporte { width: 100%; justify-content: center; }
   .perfil-reporte-fila .perfil-kpis-nota { width: 100%; text-align: center; }
-  #seccion-reporte-individual .barra-reporte { grid-template-columns: 1fr 1fr 1fr auto; }
+  #seccion-reporte-individual .barra-reporte { grid-template-columns: 1fr 1fr auto; }
   .ri-kpi strong { font-size: 20px; }
   .ri-firmas { gap: 20px; margin: 36px 4px 8px; }
 }

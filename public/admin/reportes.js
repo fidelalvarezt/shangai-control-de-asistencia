@@ -1,5 +1,5 @@
 // Reportes de asistencia dentro de la app: por semana (lunes a sabado) o por mes,
-// por sucursal o empleado. Se ven en pantalla y se pueden imprimir, bajar en PDF o en Excel.
+// por sucursal o empleado. Se ven en pantalla y se pueden imprimir o bajar en PDF.
 // Todo se calcula en el navegador a partir de los mismos datos que ya usa el
 // panel; no se guarda nada nuevo en la base de datos.
 
@@ -30,7 +30,6 @@ async function iniciar() {
   document.getElementById('form-reporte').addEventListener('submit', generarReporte);
   document.getElementById('btn-imprimir').addEventListener('click', imprimirReporte);
   document.getElementById('btn-pdf').addEventListener('click', descargarPdf);
-  document.getElementById('btn-excel').addEventListener('click', descargarExcel);
   pintarSelectorSucursales();
   actualizarVisibilidadCampos();
   generarReporte();
@@ -144,7 +143,7 @@ function rangoMesCalendario(valorMes) {
   return { inicio, fin, ultimoDia };
 }
 
-// Ultimo reporte generado: se reusa para imprimir, PDF y Excel sin volver a consultar.
+// Ultimo reporte generado: se reusa para imprimir y PDF sin volver a consultar.
 let reporteActual = null;
 
 function leerPeriodo() {
@@ -592,42 +591,6 @@ async function descargarPdf() {
   } finally {
     boton.disabled = false;
   }
-}
-
-function descargarExcel() {
-  if (!reporteActual) return;
-  const { filas, resumen, periodo } = reporteActual;
-  const filasDetalle = filas.map((f) => ({
-    Tecnico: f.tecnico,
-    Asistencia: f.falta ? 'Falta' : 'Asistió',
-    Categoria: f.categoria,
-    Fecha: formatoFechaExcel(f.fecha),
-    Entrada: f.entrada,
-    Retardo: f.retardo ? 'Si' : '',
-    Sucursal: f.sucursal,
-    'Marco en': f.fuera ? 'Fuera' : f.marcoEn,
-    'Inicio comida': f.inicioComida,
-    'Fin comida': f.finComida,
-    Salida: f.salida,
-    'Horas trabajadas': f.horas != null ? Number(f.horas.toFixed(2)) : '',
-    'Horas extra': f.extra > 0 ? Number(f.extra.toFixed(2)) : '',
-    Revisar: f.revisar,
-  }));
-  const filasResumen = resumen.map((r) => ({
-    Tecnico: r.nombre,
-    Sucursal: r.sucursal,
-    'Dias trabajados': r.dias,
-    'Horas totales': Number(r.horas.toFixed(2)),
-    'Horas extra totales': Number(r.extra.toFixed(2)),
-    Retardos: r.retardos,
-    Faltas: r.faltas,
-    'Fuera de sucursal': r.fuera,
-    'Dias por revisar': r.revisar,
-  }));
-  const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasResumen), 'Resumen');
-  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasDetalle), 'Detalle');
-  XLSX.writeFile(libro, `${periodo.archivo}.xlsx`);
 }
 
 function mostrarMensajeReporte(texto, esError) {

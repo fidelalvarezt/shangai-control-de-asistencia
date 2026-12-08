@@ -1,6 +1,6 @@
 // Reporte individual del colaborador, dentro de su perfil.
 // Usa el mes que se ve en el calendario (diasDelMes, mesVisible y tecnicoInfo
-// vienen de tecnico.js). Se puede ver, imprimir, bajar en PDF o en Excel.
+// vienen de tecnico.js). Se puede ver, imprimir o bajar en PDF.
 
 let reporteIndividual = null;
 
@@ -15,7 +15,6 @@ document.getElementById('btn-ind-cerrar').addEventListener('click', () => {
 });
 document.getElementById('btn-ind-imprimir').addEventListener('click', imprimirIndividual);
 document.getElementById('btn-ind-pdf').addEventListener('click', descargarPdfIndividual);
-document.getElementById('btn-ind-excel').addEventListener('click', descargarExcelIndividual);
 
 // tecnico.js la llama cada vez que cambia el mes del calendario.
 function alCambiarMes() {
@@ -352,35 +351,4 @@ async function descargarPdfIndividual() {
   } finally {
     boton.disabled = false;
   }
-}
-
-function descargarExcelIndividual() {
-  if (!reporteIndividual) return;
-  const R = reporteIndividual;
-  const t = R.totales;
-  const resumen = [
-    { Concepto: 'Colaborador', Valor: R.nombre },
-    { Concepto: 'Sucursal', Valor: R.sucursal },
-    { Concepto: 'Mes', Valor: R.mes },
-    { Concepto: 'Asistencias', Valor: `${t.asistencias}/${t.laborables}` },
-    { Concepto: 'Puntualidad', Valor: R.puntualidad != null ? R.puntualidad + '%' : '' },
-    { Concepto: 'Retardos', Valor: t.retardos },
-    { Concepto: 'Faltas', Valor: t.faltas },
-    { Concepto: 'Horas trabajadas', Valor: Number(t.horas.toFixed(2)) },
-    { Concepto: 'Horas extra', Valor: Number(t.extra.toFixed(2)) },
-  ];
-  const detalle = R.filas.map((f) => ({
-    Fecha: formatoFechaExcel(f.fecha),
-    Asistencia: f.falta ? 'Falta' : 'Asistió',
-    Entrada: f.entrada || '',
-    Retardo: f.retardo ? 'Si' : '',
-    Comida: f.comida || '',
-    Salida: f.salida || '',
-    Horas: f.horas != null ? Number(f.horas.toFixed(2)) : '',
-    Notas: f.falta ? '' : f.observaciones,
-  }));
-  const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(resumen), 'Resumen');
-  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(detalle), 'Detalle');
-  XLSX.writeFile(libro, `${R.archivo}.xlsx`);
 }

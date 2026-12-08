@@ -29,7 +29,7 @@ function formatoFechaCorta(fecha) {
   return fecha.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-// Fecha en formato dd/mm/aaaa, para que se vea limpia en Excel.
+// Fecha en formato dd/mm/aaaa, para los reportes.
 function formatoFechaExcel(fecha) {
   const dd = String(fecha.getDate()).padStart(2, '0');
   const mm = String(fecha.getMonth() + 1).padStart(2, '0');

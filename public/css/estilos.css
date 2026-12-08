@@ -2405,3 +2405,10 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
 .input-con-unidad { display: flex; align-items: center; gap: 8px; }
 .input-con-unidad input { max-width: 120px; }
 .input-con-unidad span { color: #777; font-weight: 600; }
+
+/* ---------- Boton "Volver al panel" ---------- */
+.enlace-volver { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #1c1c1c; border: 1px solid #e3e3e0; border-radius: 999px; padding: 6px 16px 6px 6px; font-size: 15px; font-weight: 700; text-decoration: none; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); transition: transform .12s, box-shadow .12s, border-color .12s; }
+.enlace-volver:hover { text-decoration: none; border-color: var(--amarillo); box-shadow: 0 3px 10px rgba(0,0,0,.08); transform: translateY(-1px); }
+.enlace-volver:active { transform: translateY(0); }
+.volver-icono { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #1c1c1c; color: var(--amarillo); transition: transform .12s; }
+.enlace-volver:hover .volver-icono { transform: translateX(-2px); }

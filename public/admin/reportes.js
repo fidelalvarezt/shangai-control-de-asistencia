@@ -1,5 +1,5 @@
-// Reportes de asistencia exportados a Excel: por semana (lunes a sabado, un
-// bloque de 6 dias) o por mes completo, para todos los tecnicos o solo uno.
+// Reportes de asistencia dentro de la app: por semana (lunes a sabado) o por mes,
+// por sucursal o empleado. Se ven en pantalla y se pueden imprimir, bajar en PDF o en Excel.
 // Todo se calcula en el navegador a partir de los mismos datos que ya usa el
 // panel; no se guarda nada nuevo en la base de datos.
 
@@ -26,6 +26,10 @@ async function iniciar() {
   document.getElementById('rep-mes').value = formatoFechaISOLocal(hoy).slice(0, 7);
 
   document.getElementById('form-reporte').addEventListener('submit', generarReporte);
+  document.getElementById('btn-imprimir').addEventListener('click', imprimirReporte);
+  document.getElementById('btn-pdf').addEventListener('click', descargarPdf);
+  document.getElementById('btn-excel').addEventListener('click', descargarExcel);
+  pintarSelectorSucursales();
 }
 
 function pintarSelectorTecnicos() {
@@ -36,6 +40,29 @@ function pintarSelectorTecnicos() {
     opcion.textContent = tecnico.nombre + (tecnico.activo ? '' : ' (inactivo)');
     select.appendChild(opcion);
   }
+}
+
+function pintarSelectorSucursales() {
+  const select = document.getElementById('rep-sucursal');
+  const activas = sucursalesCache.filter((s) => s.activa);
+  for (const sucursal of activas) {
+    const opcion = document.createElement('option');
+    opcion.value = sucursal.id;
+    opcion.textContent = sucursal.nombre;
+    select.appendChild(opcion);
+  }
+  // Un encargado solo ve su sucursal: no tiene caso el selector.
+  if (activas.length <= 1) select.previousElementSibling.hidden = select.hidden = true;
+  select.addEventListener('change', () => {
+    const elegido = select.value;
+    const selectTecnico = document.getElementById('rep-tecnico');
+    for (const opcion of selectTecnico.options) {
+      if (!opcion.value) continue;
+      const tecnico = todosLosTecnicos.find((t) => t.id === opcion.value);
+      opcion.hidden = !!elegido && (!tecnico || tecnico.sucursal_id !== elegido);
+    }
+    if (selectTecnico.selectedOptions[0] && selectTecnico.selectedOptions[0].hidden) selectTecnico.value = '';
+  });
 }
 
 function actualizarVisibilidadCampos() {
@@ -71,138 +98,374 @@ function rangoMesCalendario(valorMes) {
   return { inicio, fin, ultimoDia };
 }
 
+// Ultimo reporte generado: se reusa para imprimir, PDF y Excel sin volver a consultar.
+let reporteActual = null;
+
+function leerPeriodo() {
+  const tipo = document.querySelector('input[name="tipo-periodo"]:checked').value;
+  if (tipo === 'semana') {
+    const valorFecha = document.getElementById('rep-fecha-semana').value;
+    if (!valorFecha) return { error: 'Elige una fecha.' };
+    const [anio, mes, dia] = valorFecha.split('-').map(Number);
+    const rango = rangoSemanaLaboral(new Date(anio, mes - 1, dia));
+    return {
+      inicio: rango.inicio,
+      fin: rango.fin,
+      etiqueta: `Semana del ${formatoFechaExcel(rango.inicio)} al ${formatoFechaExcel(rango.ultimoDia)}`,
+      archivo: `reporte_semana_${formatoFechaISOLocal(rango.inicio)}_a_${formatoFechaISOLocal(rango.ultimoDia)}`,
+    };
+  }
+  const valorMes = document.getElementById('rep-mes').value;
+  if (!valorMes) return { error: 'Elige un mes.' };
+  const rango = rangoMesCalendario(valorMes);
+  const nombreMes = rango.inicio.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+  return {
+    inicio: rango.inicio,
+    fin: rango.fin,
+    etiqueta: nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1),
+    archivo: `reporte_mes_${valorMes}`,
+  };
+}
+
 async function generarReporte(evento) {
   evento.preventDefault();
 
-  const tipo = document.querySelector('input[name="tipo-periodo"]:checked').value;
-  const idTecnicoElegido = document.getElementById('rep-tecnico').value;
-
-  let inicio;
-  let fin;
-  let etiquetaPeriodo;
-  let nombreArchivo;
-
-  if (tipo === 'semana') {
-    const valorFecha = document.getElementById('rep-fecha-semana').value;
-    if (!valorFecha) {
-      mostrarMensajeReporte('Elige una fecha.', true);
-      return;
-    }
-    const [anio, mes, dia] = valorFecha.split('-').map(Number);
-    const rango = rangoSemanaLaboral(new Date(anio, mes - 1, dia));
-    inicio = rango.inicio;
-    fin = rango.fin;
-    etiquetaPeriodo = `semana del ${formatoFechaExcel(rango.inicio)} al ${formatoFechaExcel(rango.ultimoDia)}`;
-    nombreArchivo = `reporte_semana_${formatoFechaISOLocal(rango.inicio)}_a_${formatoFechaISOLocal(rango.ultimoDia)}.xlsx`;
-  } else {
-    const valorMes = document.getElementById('rep-mes').value;
-    if (!valorMes) {
-      mostrarMensajeReporte('Elige un mes.', true);
-      return;
-    }
-    const rango = rangoMesCalendario(valorMes);
-    inicio = rango.inicio;
-    fin = rango.fin;
-    etiquetaPeriodo = rango.inicio.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
-    nombreArchivo = `reporte_mes_${valorMes}.xlsx`;
+  const periodo = leerPeriodo();
+  if (periodo.error) {
+    mostrarMensajeReporte(periodo.error, true);
+    return;
   }
 
-  const tecnicosAIncluir = idTecnicoElegido
-    ? todosLosTecnicos.filter((t) => t.id === idTecnicoElegido)
-    : todosLosTecnicos;
+  const idTecnicoElegido = document.getElementById('rep-tecnico').value;
+  const idSucursalElegida = document.getElementById('rep-sucursal').value;
+
+  let tecnicosAIncluir = todosLosTecnicos;
+  if (idSucursalElegida) tecnicosAIncluir = tecnicosAIncluir.filter((t) => t.sucursal_id === idSucursalElegida);
+  if (idTecnicoElegido) tecnicosAIncluir = tecnicosAIncluir.filter((t) => t.id === idTecnicoElegido);
 
   if (tecnicosAIncluir.length === 0) {
-    mostrarMensajeReporte('No hay tecnicos para incluir en el reporte.', true);
+    mostrarMensajeReporte('No hay empleados para incluir en el reporte.', true);
     return;
   }
 
   const boton = document.getElementById('btn-generar-reporte');
   boton.disabled = true;
   boton.textContent = 'Generando...';
+  document.getElementById('mensaje-reporte').hidden = true;
 
   try {
     const idsTecnicos = tecnicosAIncluir.map((t) => t.id);
-    const registros = await obtenerRegistrosEnRango(idsTecnicos, inicio, fin);
+    const registros = await obtenerRegistrosEnRango(idsTecnicos, periodo.inicio, periodo.fin, true);
     const registrosPorTecnico = agruparPorTecnico(registros);
 
-    const filasDetalle = [];
+    const filas = [];
     const resumenPorTecnico = {};
 
     for (const tecnico of tecnicosAIncluir) {
       const porDia = agruparPorDia(registrosPorTecnico[tecnico.id] || []);
       const claves = Object.keys(porDia).sort();
+      const horario = horarioDe(tecnico);
 
       resumenPorTecnico[tecnico.id] = {
         nombre: tecnico.nombre,
-        diasTrabajados: 0,
-        horasTotales: 0,
-        horasExtraTotales: 0,
+        sucursal: horario.sucursal ? horario.sucursal.nombre : '',
+        dias: 0,
+        horas: 0,
+        extra: 0,
         retardos: 0,
+        fuera: 0,
       };
 
       for (const clave of claves) {
-        const horario = horarioDe(tecnico);
         const resumenDia = calcularResumenDia(porDia[clave], horario.horas_jornada);
         const [anio, mes, dia] = clave.split('-').map(Number);
-        const fechaFila = new Date(anio, mes - 1, dia);
+        const fecha = new Date(anio, mes - 1, dia);
         const esRetardo = !!(resumenDia.entrada && esEntradaConRetardo(resumenDia.entrada.ts_servidor, horario.hora_entrada));
-
         const comidaOmitida = resumenDia.inicioComida && resumenDia.inicioComida.nota === NOTA_COMIDA_OMITIDA;
+        const fuera = [resumenDia.entrada, resumenDia.salida].some((r) => estaFuera(r));
 
-        filasDetalle.push({
-          Tecnico: tecnico.nombre,
-          Categoria: tecnico.categoria ? (ETIQUETAS_CATEGORIA[tecnico.categoria] || tecnico.categoria) : '',
-          Fecha: formatoFechaExcel(fechaFila),
-          Entrada: formatoHora(resumenDia.entrada && resumenDia.entrada.ts_servidor),
-          Retardo: esRetardo ? 'Si' : '',
-          Sucursal: horario.sucursal ? horario.sucursal.nombre : '',
-          'Marco en': nombreSucursal(resumenDia.entrada),
-          'Inicio comida': comidaOmitida ? 'Omitida' : formatoHora(resumenDia.inicioComida && resumenDia.inicioComida.ts_servidor),
-          'Fin comida': comidaOmitida ? '' : formatoHora(resumenDia.finComida && resumenDia.finComida.ts_servidor),
-          Salida: formatoHora(resumenDia.salida && resumenDia.salida.ts_servidor),
-          'Horas trabajadas': resumenDia.horasTrabajadas != null ? Number(resumenDia.horasTrabajadas.toFixed(2)) : '',
-          'Horas extra': resumenDia.horasExtra > 0 ? Number(resumenDia.horasExtra.toFixed(2)) : '',
+        filas.push({
+          tecnico: tecnico.nombre,
+          categoria: tecnico.categoria ? (ETIQUETAS_CATEGORIA[tecnico.categoria] || tecnico.categoria) : '',
+          sucursal: horario.sucursal ? horario.sucursal.nombre : '',
+          fecha,
+          clave,
+          entrada: horaDe(resumenDia.entrada),
+          retardo: esRetardo,
+          marcoEn: nombreSucursal(resumenDia.entrada),
+          inicioComida: comidaOmitida ? 'Omitida' : horaDe(resumenDia.inicioComida),
+          finComida: comidaOmitida ? '' : horaDe(resumenDia.finComida),
+          salida: horaDe(resumenDia.salida),
+          horas: resumenDia.salida ? resumenDia.horasTrabajadas : null,
+          extra: resumenDia.horasExtra > 0 ? resumenDia.horasExtra : 0,
+          fuera,
         });
 
-        const resumenTecnico = resumenPorTecnico[tecnico.id];
-        resumenTecnico.diasTrabajados += 1;
-        resumenTecnico.horasTotales += resumenDia.horasTrabajadas || 0;
-        resumenTecnico.horasExtraTotales += resumenDia.horasExtra || 0;
-        if (esRetardo) resumenTecnico.retardos += 1;
+        const r = resumenPorTecnico[tecnico.id];
+        r.dias += 1;
+        r.horas += resumenDia.horasTrabajadas || 0;
+        r.extra += resumenDia.horasExtra || 0;
+        if (esRetardo) r.retardos += 1;
+        if (fuera) r.fuera += 1;
       }
     }
 
-    if (filasDetalle.length === 0) {
-      mostrarMensajeReporte(`No hay registros en la ${etiquetaPeriodo} para exportar.`, true);
+    if (filas.length === 0) {
+      reporteActual = null;
+      document.getElementById('hoja-reporte').hidden = true;
+      document.getElementById('barra-reporte').hidden = true;
+      mostrarMensajeReporte(`No hay registros en: ${periodo.etiqueta}.`, true);
       return;
     }
 
-    filasDetalle.sort((a, b) => a.Tecnico.localeCompare(b.Tecnico) || (a.Fecha < b.Fecha ? -1 : a.Fecha > b.Fecha ? 1 : 0));
+    filas.sort((a, b) => a.tecnico.localeCompare(b.tecnico) || (a.clave < b.clave ? -1 : a.clave > b.clave ? 1 : 0));
+    const resumen = Object.values(resumenPorTecnico)
+      .filter((r) => r.dias > 0)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-    const filasResumen = Object.values(resumenPorTecnico)
-      .filter((r) => r.diasTrabajados > 0)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre))
-      .map((r) => ({
-        Tecnico: r.nombre,
-        'Dias trabajados': r.diasTrabajados,
-        'Horas totales': Number(r.horasTotales.toFixed(2)),
-        'Horas extra totales': Number(r.horasExtraTotales.toFixed(2)),
-        Retardos: r.retardos,
-      }));
+    const sucursalElegida = idSucursalElegida
+      ? (sucursalesCache.find((s) => s.id === idSucursalElegida) || {}).nombre
+      : 'Todas las sucursales';
 
-    const libro = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasResumen), 'Resumen');
-    XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasDetalle), 'Detalle');
-    XLSX.writeFile(libro, nombreArchivo);
-
-    mostrarMensajeReporte(`Reporte generado: ${etiquetaPeriodo}.`, false);
+    reporteActual = { periodo, filas, resumen, sucursal: sucursalElegida, generado: new Date() };
+    pintarHojaReporte();
+    document.getElementById('barra-reporte').hidden = false;
+    document.getElementById('barra-reporte').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
     console.error('Error generando el reporte:', error);
     mostrarMensajeReporte('No se pudo generar el reporte. Intenta de nuevo.', true);
   } finally {
     boton.disabled = false;
-    boton.textContent = 'Descargar Excel';
+    boton.textContent = 'Ver reporte';
   }
+}
+
+function horaDe(registro) {
+  return registro ? formatoHora(registro.ts_servidor) : '';
+}
+
+function comidaTexto(f) {
+  if (f.inicioComida === 'Omitida') return 'Omitida';
+  if (!f.inicioComida) return '';
+  return f.inicioComida + ' - ' + (f.finComida || '…');
+}
+
+function estaFuera(registro) {
+  if (!registro) return false;
+  if (registro.nota && registro.nota.includes('FUERA DE SUCURSAL')) return true;
+  return registro.lat != null && !sucursalDelRegistro(registro.lat, registro.lng, registro.precision_m);
+}
+
+function horasTexto(valor) {
+  return valor != null ? valor.toFixed(2) : '';
+}
+
+function fechaCorta(fecha) {
+  return fecha.toLocaleDateString('es-MX', { weekday: 'short', day: '2-digit', month: '2-digit' });
+}
+
+function pintarHojaReporte() {
+  const { periodo, filas, resumen, sucursal, generado } = reporteActual;
+  const e = escaparHtml;
+  const filasResumen = resumen.map((r) => `
+    <tr>
+      <td>${e(r.nombre)}</td><td>${e(r.sucursal)}</td>
+      <td class="num">${r.dias}</td><td class="num">${r.horas.toFixed(2)}</td>
+      <td class="num">${r.extra > 0 ? r.extra.toFixed(2) : ''}</td>
+      <td class="num">${r.retardos || ''}</td><td class="num">${r.fuera || ''}</td>
+    </tr>`).join('');
+  const filasDetalle = filas.map((f) => `
+    <tr>
+      <td>${e(f.tecnico)}</td><td>${e(fechaCorta(f.fecha))}</td>
+      <td>${e(f.entrada)}${f.retardo ? ' <span class="marca-retardo">R</span>' : ''}</td>
+      <td>${e(comidaTexto(f))}</td>
+      <td>${e(f.salida)}</td>
+      <td class="num">${horasTexto(f.horas)}</td>
+      <td>${f.fuera ? '<span class="marca-fuera">Fuera</span>' : e(f.marcoEn)}</td>
+    </tr>`).join('');
+
+  const hoja = document.getElementById('hoja-reporte');
+  hoja.innerHTML = `
+    <header class="hoja-encabezado">
+      <img src="/img/logo-completo.png" alt="Shangai Import" class="hoja-logo" />
+      <div>
+        <h2>Reporte de asistencia</h2>
+        <p>${e(periodo.etiqueta)} · ${e(sucursal)}</p>
+        <p class="hoja-generado">Generado el ${e(generado.toLocaleString('es-MX'))}</p>
+      </div>
+    </header>
+
+    <h3>Resumen</h3>
+    <div class="tabla-scroll">
+      <table class="tabla-reporte">
+        <thead><tr><th>Empleado</th><th>Sucursal</th><th>Días</th><th>Horas</th><th>Extra</th><th>Retardos</th><th>Fuera</th></tr></thead>
+        <tbody>${filasResumen}</tbody>
+      </table>
+    </div>
+
+    <h3>Detalle por día</h3>
+    <div class="tabla-scroll">
+      <table class="tabla-reporte">
+        <thead><tr><th>Empleado</th><th>Fecha</th><th>Entrada</th><th>Comida</th><th>Salida</th><th>Horas</th><th>Checó en</th></tr></thead>
+        <tbody>${filasDetalle}</tbody>
+      </table>
+    </div>
+    <p class="hoja-nota">R = retardo. "Fuera" = checó fuera de su sucursal o sin GPS.</p>
+  `;
+  hoja.hidden = false;
+}
+
+function imprimirReporte() {
+  if (!reporteActual) return;
+  if (esAppNativa()) {
+    // Dentro del APK no hay impresion directa: se genera el PDF y se abre para imprimir.
+    descargarPdf();
+    return;
+  }
+  window.print();
+}
+
+function construirPdf() {
+  const { periodo, filas, resumen, sucursal, generado } = reporteActual;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  const ancho = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(28, 28, 28);
+  doc.rect(0, 0, ancho, 22, 'F');
+  doc.setFillColor(255, 194, 14);
+  doc.rect(0, 22, ancho, 1.5, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text('Reporte de asistencia', 14, 11);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(`Shangai Import · ${periodo.etiqueta} · ${sucursal}`, 14, 17);
+  doc.setTextColor(90, 90, 90);
+  doc.setFontSize(8);
+  doc.text(`Generado el ${generado.toLocaleString('es-MX')}`, 14, 29);
+
+  const estilo = {
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [225, 225, 225] },
+    headStyles: { fillColor: [215, 25, 31], textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 248, 248] },
+    margin: { left: 14, right: 14 },
+  };
+
+  doc.setTextColor(28, 28, 28);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Resumen', 14, 36);
+  doc.autoTable({
+    ...estilo,
+    startY: 38,
+    head: [['Empleado', 'Sucursal', 'Días', 'Horas', 'Extra', 'Retardos', 'Fuera']],
+    body: resumen.map((r) => [r.nombre, r.sucursal, r.dias, r.horas.toFixed(2), r.extra > 0 ? r.extra.toFixed(2) : '', r.retardos || '', r.fuera || '']),
+  });
+
+  let y = doc.lastAutoTable.finalY + 9;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Detalle por día', 14, y);
+  doc.autoTable({
+    ...estilo,
+    startY: y + 2,
+    head: [['Empleado', 'Fecha', 'Entrada', 'Comida', 'Salida', 'Horas', 'Checó en']],
+    body: filas.map((f) => [
+      f.tecnico,
+      fechaCorta(f.fecha),
+      f.entrada + (f.retardo ? '  (R)' : ''),
+      comidaTexto(f),
+      f.salida,
+      horasTexto(f.horas),
+      f.fuera ? 'Fuera' : f.marcoEn,
+    ]),
+    didParseCell: (datos) => {
+      if (datos.section === 'body' && datos.column.index === 6 && datos.cell.raw === 'Fuera') {
+        datos.cell.styles.textColor = [215, 25, 31];
+        datos.cell.styles.fontStyle = 'bold';
+      }
+      if (datos.section === 'body' && datos.column.index === 2 && String(datos.cell.raw).includes('(R)')) {
+        datos.cell.styles.textColor = [180, 110, 0];
+        datos.cell.styles.fontStyle = 'bold';
+      }
+    },
+  });
+
+  y = doc.lastAutoTable.finalY + 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(110, 110, 110);
+  doc.text('(R) = retardo. "Fuera" = checó fuera de su sucursal o sin GPS.', 14, y);
+
+  const paginas = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= paginas; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(140, 140, 140);
+    doc.text(`Página ${i} de ${paginas}`, ancho - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
+  }
+  return doc;
+}
+
+async function descargarPdf() {
+  if (!reporteActual) return;
+  const boton = document.getElementById('btn-pdf');
+  boton.disabled = true;
+  try {
+    const doc = construirPdf();
+    const nombre = `${reporteActual.periodo.archivo}.pdf`;
+    const archivos = pluginNativo('Filesystem');
+    const compartir = pluginNativo('Share');
+    if (archivos && compartir) {
+      // APK: se guarda el PDF en el celular y se abre el menu para abrirlo,
+      // imprimirlo o mandarlo por WhatsApp / correo.
+      const base64 = doc.output('datauristring').split(',')[1];
+      const resultado = await archivos.writeFile({ path: nombre, data: base64, directory: 'CACHE' });
+      await compartir.share({ title: nombre, url: resultado.uri, dialogTitle: 'Abrir o compartir el reporte' });
+    } else {
+      doc.save(nombre);
+    }
+  } catch (error) {
+    console.error('Error al crear el PDF:', error);
+    mostrarMensajeReporte('No se pudo crear el PDF. Intenta de nuevo.', true);
+  } finally {
+    boton.disabled = false;
+  }
+}
+
+function descargarExcel() {
+  if (!reporteActual) return;
+  const { filas, resumen, periodo } = reporteActual;
+  const filasDetalle = filas.map((f) => ({
+    Tecnico: f.tecnico,
+    Categoria: f.categoria,
+    Fecha: formatoFechaExcel(f.fecha),
+    Entrada: f.entrada,
+    Retardo: f.retardo ? 'Si' : '',
+    Sucursal: f.sucursal,
+    'Marco en': f.fuera ? 'Fuera' : f.marcoEn,
+    'Inicio comida': f.inicioComida,
+    'Fin comida': f.finComida,
+    Salida: f.salida,
+    'Horas trabajadas': f.horas != null ? Number(f.horas.toFixed(2)) : '',
+    'Horas extra': f.extra > 0 ? Number(f.extra.toFixed(2)) : '',
+  }));
+  const filasResumen = resumen.map((r) => ({
+    Tecnico: r.nombre,
+    Sucursal: r.sucursal,
+    'Dias trabajados': r.dias,
+    'Horas totales': Number(r.horas.toFixed(2)),
+    'Horas extra totales': Number(r.extra.toFixed(2)),
+    Retardos: r.retardos,
+    'Fuera de sucursal': r.fuera,
+  }));
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasResumen), 'Resumen');
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.json_to_sheet(filasDetalle), 'Detalle');
+  XLSX.writeFile(libro, `${periodo.archivo}.xlsx`);
 }
 
 function mostrarMensajeReporte(texto, esError) {

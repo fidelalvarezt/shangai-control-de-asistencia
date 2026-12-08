@@ -41,6 +41,8 @@ async function iniciar() {
   window.addEventListener('online', intentarSincronizar);
   window.addEventListener('offline', actualizarIndicadorConexion);
   setInterval(intentarSincronizar, 20000);
+  // La oficina puede pedir la ubicacion: se revisa cada 20 s mientras la app esta abierta.
+  setInterval(revisarSolicitudUbicacion, 20000);
 
   await cargarEstadoDelDia();
   await cargarResumenSemana();
@@ -48,6 +50,28 @@ async function iniciar() {
   iniciarEscuchaSolicitudUbicacion();
   iniciarEscuchaVisibilidad();
   iniciarCambioContrasena();
+  revisarSolicitudUbicacion();
+  const yaEntro = registrosHoy.some((r) => r.tipo === 'entrada');
+  prepararAvisos(perfil, configEmpresa, yaEntro);
+}
+
+// Si la oficina pidio la ubicacion en los ultimos 15 minutos y todavia no se ha
+// respondido esa solicitud, se comparte sola.
+async function revisarSolicitudUbicacion() {
+  if (!navigator.onLine || !perfil) return;
+  const desde = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { data, error } = await supabaseCliente
+    .from('solicitudes_ubicacion')
+    .select('id, creado_en')
+    .eq('tecnico_id', perfil.id)
+    .gte('creado_en', desde)
+    .order('creado_en', { ascending: false })
+    .limit(1);
+  if (error || !data || data.length === 0) return;
+  const clave = 'solicitud_ubicacion_atendida';
+  if (localStorage.getItem(clave) === data[0].id) return;
+  localStorage.setItem(clave, data[0].id);
+  compartirUbicacionAhora();
 }
 
 // ---------- Cambiar mi contrasena ----------
@@ -419,7 +443,20 @@ async function manejarClicBoton() {
   boton.disabled = true;
   boton.textContent = 'Obteniendo ubicacion...';
 
-  const ubicacion = await obtenerUbicacion();
+  // Entrada y salida solo se pueden checar dentro de la sucursal (la comida no).
+  const requiereSucursal = accion === 'entrada' || accion === 'salida';
+  const ubicacion = requiereSucursal ? await obtenerUbicacionPrecisa() : await obtenerUbicacion();
+
+  if (requiereSucursal) {
+    const verificacion = verificarUbicacionParaChecar(ubicacion, perfil);
+    if (!verificacion.ok) {
+      procesando = false;
+      boton.disabled = false;
+      boton.textContent = textoOriginal;
+      mostrarMensaje(verificacion.mensaje, true);
+      return;
+    }
+  }
 
   boton.textContent = 'Guardando...';
   const { data, error, encolado } = await crearRegistro(perfil.id, accion, ubicacion);
@@ -434,6 +471,7 @@ async function manejarClicBoton() {
   }
 
   registrosHoy.push(data);
+  if (accion === 'entrada') reprogramarRecordatorios(configEmpresa, true);
   pintarBotonYEstado();
   actualizarStatsHoy();
   pintarHistorialHoy();

@@ -24,3 +24,75 @@ function obtenerUbicacion(tiempoLimiteMs = 15000) {
     );
   });
 }
+
+// Ubicacion lo mas precisa posible para checar: escucha el GPS unos segundos y se
+// queda con la lectura mas precisa (la primera suele ser burda). Termina antes si
+// ya tiene una lectura buena.
+function obtenerUbicacionPrecisa(tiempoMaximoMs = 12000, precisionBuenaM = 15) {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) {
+      resolve({ error: 'sin_soporte' });
+      return;
+    }
+    let mejor = null;
+    let terminado = false;
+    let idVigilancia = null;
+    const terminar = (resultado) => {
+      if (terminado) return;
+      terminado = true;
+      if (idVigilancia != null) navigator.geolocation.clearWatch(idVigilancia);
+      clearTimeout(temporizador);
+      resolve(resultado);
+    };
+    const temporizador = setTimeout(() => terminar(mejor || { error: 'no_disponible' }), tiempoMaximoMs);
+    idVigilancia = navigator.geolocation.watchPosition(
+      (posicion) => {
+        const lectura = {
+          lat: posicion.coords.latitude,
+          lng: posicion.coords.longitude,
+          precision_m: Math.round(posicion.coords.accuracy),
+        };
+        if (!mejor || lectura.precision_m < mejor.precision_m) mejor = lectura;
+        if (mejor.precision_m <= precisionBuenaM) terminar(mejor);
+      },
+      (error) => {
+        if (error.code === 1) terminar({ error: 'permiso_denegado' });
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: tiempoMaximoMs }
+    );
+  });
+}
+
+// Revisa que el empleado este dentro de su sucursal para poder checar entrada o
+// salida. Usa el radio de la sucursal mas el margen de error del GPS (max 25 m).
+// Si no hay sucursales cargadas (por ejemplo, la app se abrio sin internet), deja
+// pasar: el servidor marcara la checada como "FUERA DE SUCURSAL" si no cuadra.
+function verificarUbicacionParaChecar(ubicacion, persona) {
+  if (!ubicacion || ubicacion.error || ubicacion.lat == null) {
+    return {
+      ok: false,
+      mensaje: ubicacion && ubicacion.error === 'permiso_denegado'
+        ? 'Para checar debes permitir que la app use tu ubicación.'
+        : 'No se pudo obtener tu ubicación. Enciende el GPS e intenta de nuevo.',
+    };
+  }
+  const candidatas = (typeof sucursalesCache !== 'undefined' ? sucursalesCache : []).filter(
+    (s) => s.activa && s.lat != null && s.lng != null && (!persona.sucursal_id || s.id === persona.sucursal_id)
+  );
+  if (candidatas.length === 0) return { ok: true };
+
+  let masCercana = null;
+  for (const sucursal of candidatas) {
+    const distancia = distanciaEnMetros(ubicacion.lat, ubicacion.lng, sucursal.lat, sucursal.lng);
+    const margen = Math.min(Number(ubicacion.precision_m) || 0, MARGEN_GPS_MAXIMO);
+    if (distancia <= Number(sucursal.radio_m) + margen) return { ok: true, sucursal };
+    if (!masCercana || distancia < masCercana.distancia) masCercana = { sucursal, distancia };
+  }
+  const senalDebil = Number(ubicacion.precision_m) > 30
+    ? ' Tu señal de GPS es débil: sal a un lugar abierto, espera unos segundos e intenta de nuevo.'
+    : '';
+  return {
+    ok: false,
+    mensaje: `Estás a ${Math.round(masCercana.distancia)} m de ${masCercana.sucursal.nombre}. Solo puedes checar dentro de la sucursal.${senalDebil}`,
+  };
+}

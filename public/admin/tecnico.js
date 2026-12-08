@@ -160,7 +160,9 @@ async function solicitarUbicacionAhora() {
       return;
     }
 
-    mensaje.textContent = `Se le avisó a ${tecnicoInfo.nombre}. En cuanto la comparta, se actualiza aquí arriba.`;
+    mensaje.textContent = resultado.enviados > 0
+      ? `Se le avisó a ${tecnicoInfo.nombre}. En cuanto la comparta, se actualiza aquí arriba.`
+      : `Solicitud enviada. La ubicación de ${tecnicoInfo.nombre} llegará sola en cuanto tenga la app abierta.`;
     mensaje.className = 'mensaje-horario-inline exito';
   } catch (error) {
     mensaje.textContent = 'No se pudo conectar con el servidor. Intenta de nuevo.';

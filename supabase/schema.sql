@@ -253,3 +253,67 @@ alter table sucursales add column if not exists radio_gps_m integer not null def
 -- Categorias de Shangai: solo Administracion y Colaboradores generales.
 alter type categoria_empleado add value if not exists 'administracion';
 alter type categoria_empleado add value if not exists 'colaboradores';
+-- ===== Correcciones: hora real sin internet + checadas fuera de sucursal =====
+-- Hora oficial: la pone el servidor. Si la checada se hizo SIN INTERNET, se usa la
+-- hora del celular (solo si no es futura y tiene menos de 72 h), porque es la hora
+-- real en que se checo. Ademas, una entrada o salida hecha fuera del radio de la
+-- sucursal (o sin GPS) queda marcada en la nota como "FUERA DE SUCURSAL".
+create or replace function registros_forzar_hora() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_suc record;
+  v_perfil_suc uuid;
+  v_dist double precision;
+  v_hay boolean := false;
+  v_ok boolean := false;
+begin
+  if auth.uid() is not null then
+    new.ts_servidor := now();
+    if new.origen = 'offline' and new.ts_dispositivo is not null
+       and new.ts_dispositivo <= now() + interval '2 minutes'
+       and new.ts_dispositivo >= now() - interval '72 hours' then
+      new.ts_servidor := least(new.ts_dispositivo, now());
+    end if;
+
+    if new.tipo in ('entrada', 'salida') then
+      select sucursal_id into v_perfil_suc from perfiles where id = new.tecnico_id;
+      for v_suc in
+        select lat, lng, radio_gps_m from sucursales
+        where activa and lat is not null and lng is not null
+          and (v_perfil_suc is null or id = v_perfil_suc)
+      loop
+        v_hay := true;
+        if new.lat is not null and new.lng is not null then
+          v_dist := 2 * 6371000 * asin(sqrt(
+            power(sin(radians(new.lat - v_suc.lat) / 2), 2) +
+            cos(radians(v_suc.lat)) * cos(radians(new.lat)) *
+            power(sin(radians(new.lng - v_suc.lng) / 2), 2)));
+          if v_dist <= coalesce(v_suc.radio_gps_m, 9) + least(coalesce(new.precision_m, 0), 25) then
+            v_ok := true;
+          end if;
+        end if;
+      end loop;
+      if v_hay and not v_ok then
+        new.nota := case when new.nota is null or new.nota = '' then 'FUERA DE SUCURSAL'
+                         else new.nota || ' · FUERA DE SUCURSAL' end;
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function registros_forzar_hora() from public, anon;
+
+-- ===== Pedir ubicacion sin notificaciones (sirve tambien dentro del APK) =====
+-- El servidor anota la solicitud; la app del empleado la revisa cada 20 s mientras
+-- esta abierta y comparte su ubicacion sola.
+create table if not exists solicitudes_ubicacion (
+  id uuid primary key default gen_random_uuid(),
+  tecnico_id uuid not null references perfiles(id) on delete cascade,
+  creado_en timestamptz not null default now()
+);
+create index if not exists solicitudes_ubicacion_tecnico on solicitudes_ubicacion (tecnico_id, creado_en desc);
+alter table solicitudes_ubicacion enable row level security;
+create policy solicitudes_ubicacion_select_propio on solicitudes_ubicacion
+  for select to authenticated using (tecnico_id = auth.uid());
+grant select on solicitudes_ubicacion to authenticated;
+grant all on solicitudes_ubicacion to service_role;

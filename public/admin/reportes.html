@@ -14,23 +14,22 @@
   <link rel="stylesheet" href="/css/estilos.css" />
 </head>
 <body class="pantalla-admin">
-  <header class="encabezado-admin">
+  <header class="encabezado-admin no-imprimir">
     <h1>Control de Asistencia</h1>
     <button id="btn-salir" class="btn-salir">Salir</button>
   </header>
 
   <main class="contenido-admin">
-    <a href="/admin/" class="enlace-volver">&larr; Volver al panel</a>
+    <a href="/admin/" class="enlace-volver no-imprimir">&larr; Volver al panel</a>
 
-    <div class="inicio-header">
+    <div class="inicio-header no-imprimir">
       <div>
-        <p class="eyebrow">Reportes</p>
         <h1>Reportes</h1>
-        <p class="fecha">Descarga un Excel por semana o por mes.</p>
+        <p class="fecha">Elige el periodo y toca "Ver reporte".</p>
       </div>
     </div>
 
-    <section class="inicio-panel">
+    <section class="inicio-panel no-imprimir">
       <div class="panel-body">
         <form id="form-reporte" class="formulario-alta">
           <label>Periodo</label>
@@ -55,20 +54,35 @@
             <input type="month" id="rep-mes" />
           </div>
 
-          <label for="rep-tecnico">Tecnico</label>
-          <select id="rep-tecnico">
-            <option value="">Todos los tecnicos</option>
+          <label for="rep-sucursal">Sucursal</label>
+          <select id="rep-sucursal">
+            <option value="">Todas las sucursales</option>
           </select>
 
-          <button type="submit" id="btn-generar-reporte">Descargar Excel</button>
+          <label for="rep-tecnico">Empleado</label>
+          <select id="rep-tecnico">
+            <option value="">Todos los empleados</option>
+          </select>
+
+          <button type="submit" id="btn-generar-reporte">Ver reporte</button>
         </form>
         <p id="mensaje-reporte" class="mensaje-confirmacion" hidden></p>
       </div>
     </section>
+
+    <div id="barra-reporte" class="barra-reporte no-imprimir" hidden>
+      <button type="button" id="btn-imprimir" class="btn-reporte"><i class="ti ti-printer" aria-hidden="true"></i> Imprimir</button>
+      <button type="button" id="btn-pdf" class="btn-reporte principal"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> Descargar PDF</button>
+      <button type="button" id="btn-excel" class="btn-reporte"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Excel</button>
+    </div>
+
+    <article id="hoja-reporte" class="hoja-reporte" hidden></article>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="/vendor/jspdf.umd.min.js"></script>
+  <script src="/vendor/jspdf.plugin.autotable.min.js"></script>
   <script src="/config.js"></script>
   <script src="/js/supabase-cliente.js"></script>
   <script src="/js/sesion.js"></script>
@@ -76,6 +90,7 @@
   <script src="/js/util.js"></script>
   <script src="/js/configuracion.js"></script>
   <script src="/js/admin-datos.js"></script>
+  <script src="/js/avisos.js"></script>
   <script src="/admin/reportes.js"></script>
 </body>
 </html>

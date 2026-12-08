@@ -52,22 +52,32 @@ async function obtenerTodosLosTecnicos() {
   return data;
 }
 
-async function obtenerRegistrosEnRango(idsTecnicos, inicio, fin) {
+async function obtenerRegistrosEnRango(idsTecnicos, inicio, fin, estricto = false) {
   if (idsTecnicos.length === 0) return [];
 
-  const { data, error } = await supabaseCliente
-    .from('registros')
-    .select('tecnico_id, tipo, ts_servidor, lat, lng, precision_m, nota')
-    .in('tecnico_id', idsTecnicos)
-    .gte('ts_servidor', inicio.toISOString())
-    .lt('ts_servidor', fin.toISOString())
-    .order('ts_servidor', { ascending: true });
+  // Supabase entrega maximo 1,000 filas por consulta: se piden por paginas.
+  const TAMANO_PAGINA = 1000;
+  const todos = [];
+  for (let desde = 0; ; desde += TAMANO_PAGINA) {
+    const { data, error } = await supabaseCliente
+      .from('registros')
+      .select('id, tecnico_id, tipo, ts_servidor, lat, lng, precision_m, nota')
+      .in('tecnico_id', idsTecnicos)
+      .gte('ts_servidor', inicio.toISOString())
+      .lt('ts_servidor', fin.toISOString())
+      .order('ts_servidor', { ascending: true })
+      .order('id', { ascending: true })
+      .range(desde, desde + TAMANO_PAGINA - 1);
 
-  if (error) {
-    console.error('Error al leer registros:', error);
-    return [];
+    if (error) {
+      console.error('Error al leer registros:', error);
+      if (estricto) throw error;
+      return todos;
+    }
+    todos.push(...data);
+    if (data.length < TAMANO_PAGINA) break;
   }
-  return data;
+  return todos;
 }
 
 // Rangos de fecha para los filtros Hoy / Semana / Mes (siempre en hora local).

@@ -289,9 +289,6 @@ app.post('/api/tecnicos/:id/solicitar-ubicacion', async (req, res) => {
       error: 'Esta funcion todavia no esta configurada: falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.',
     });
   }
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return res.status(503).json({ error: 'Las notificaciones push no estan configuradas en el servidor.' });
-  }
 
   const admin = await obtenerAdminDesdeToken(req);
   if (!admin) {
@@ -313,51 +310,47 @@ app.post('/api/tecnicos/:id/solicitar-ubicacion', async (req, res) => {
     return res.status(404).json({ error: 'Tecnico no encontrado.' });
   }
 
-  const { data: suscripciones, error: errorSuscripciones } = await clienteAdmin
-    .from('suscripciones_push')
-    .select('endpoint, p256dh, auth')
-    .eq('tecnico_id', idTecnico);
-
-  if (errorSuscripciones) {
-    return res.status(400).json({ error: errorSuscripciones.message });
+  // 1) Se anota la solicitud: la app del empleado la revisa cada 20 s mientras esta
+  //    abierta (funciona tambien dentro del APK, donde no llegan las push web).
+  const { error: errorSolicitud } = await clienteAdmin
+    .from('solicitudes_ubicacion')
+    .insert({ tecnico_id: idTecnico });
+  if (errorSolicitud) {
+    return res.status(400).json({ error: errorSolicitud.message });
   }
 
-  if (!suscripciones || suscripciones.length === 0) {
-    return res.status(409).json({
-      error: `${tecnico.nombre} no tiene las notificaciones activadas en su celular, asi que no se le puede avisar.`,
-    });
-  }
-
-  const payload = JSON.stringify({
-    tipo: 'solicitud_ubicacion',
-    titulo: 'Se solicita tu ubicacion',
-    cuerpo: 'La oficina quiere saber donde estas ahorita. Toca para compartir tu ubicacion.',
-  });
-
+  // 2) Ademas, si tiene avisos activados en su navegador, se le manda una notificacion.
   let enviados = 0;
-  for (const suscripcion of suscripciones) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: suscripcion.endpoint, keys: { p256dh: suscripcion.p256dh, auth: suscripcion.auth } },
-        payload
-      );
-      enviados++;
-    } catch (errorEnvio) {
-      if (errorEnvio.statusCode === 404 || errorEnvio.statusCode === 410) {
-        await clienteAdmin.from('suscripciones_push').delete().eq('endpoint', suscripcion.endpoint);
-      } else {
-        console.error('Error enviando solicitud de ubicacion:', errorEnvio.message);
+  if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+    const { data: suscripciones } = await clienteAdmin
+      .from('suscripciones_push')
+      .select('endpoint, p256dh, auth')
+      .eq('tecnico_id', idTecnico);
+
+    const payload = JSON.stringify({
+      tipo: 'solicitud_ubicacion',
+      titulo: 'Se solicita tu ubicacion',
+      cuerpo: 'La oficina quiere saber donde estas ahorita. Toca para compartir tu ubicacion.',
+    });
+
+    for (const suscripcion of suscripciones || []) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: suscripcion.endpoint, keys: { p256dh: suscripcion.p256dh, auth: suscripcion.auth } },
+          payload
+        );
+        enviados++;
+      } catch (errorEnvio) {
+        if (errorEnvio.statusCode === 404 || errorEnvio.statusCode === 410) {
+          await clienteAdmin.from('suscripciones_push').delete().eq('endpoint', suscripcion.endpoint);
+        } else {
+          console.error('Error enviando solicitud de ubicacion:', errorEnvio.message);
+        }
       }
     }
   }
 
-  if (enviados === 0) {
-    return res.status(409).json({
-      error: `No se pudo avisarle a ${tecnico.nombre}; sus notificaciones ya no son validas (tendria que volver a activarlas en su celular).`,
-    });
-  }
-
-  res.json({ ok: true, enviados });
+  res.json({ ok: true, enviados, nombre: tecnico.nombre });
 });
 
 app.use(express.static(path.join(__dirname, 'public')));

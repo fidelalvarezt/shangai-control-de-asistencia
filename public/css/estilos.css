@@ -1402,3 +1402,33 @@ input {
     font-size: 18px;
   }
 }
+
+/* ---------- Minimalista ---------- */
+
+.eyebrow {
+  display: none;
+}
+
+.stats-grid-resumen {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.sucursal-item {
+  align-items: center;
+  border-left-width: 1px;
+}
+
+.sucursal-icono {
+  display: none;
+}
+
+.sucursal-nombre {
+  font-weight: 700;
+  color: var(--gris-texto);
+  text-decoration: none;
+  font-size: 15px;
+}
+
+.sucursal-datos span {
+  font-size: 13px;
+}

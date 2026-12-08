@@ -56,11 +56,8 @@ function pintarSucursales() {
       <li class="sucursal-item">
         <span class="sucursal-icono"><i class="ti ti-building-store" aria-hidden="true"></i></span>
         <div class="sucursal-datos">
-          <strong>${escaparHtml(s.nombre)}</strong>
-          ${s.direccion ? `<span>${escaparHtml(s.direccion)}</span>` : ''}
-          <a href="${mapa}" target="_blank" rel="noopener" class="enlace-ubicacion">
-            <i class="ti ti-map-pin" aria-hidden="true"></i>Ver en mapa · radio ${s.radio_m} m
-          </a>
+          <a href="${mapa}" target="_blank" rel="noopener" class="sucursal-nombre">${escaparHtml(s.nombre)}</a>
+          <span>${s.direccion ? escaparHtml(s.direccion) + ' · ' : ''}${s.radio_m} m</span>
         </div>${acciones}
       </li>`;
   }).join('');

@@ -15,7 +15,7 @@ async function iniciar() {
   document.getElementById('saludo-admin').textContent = `Hola, ${perfilAdmin.nombre}`;
   const fechaTexto = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   document.getElementById('fecha-hoy').textContent =
-    fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1) + ' — esto es lo que pasa hoy con tus tecnicos';
+    fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
 
   document.getElementById('buscador-tecnicos').addEventListener('input', (evento) => {

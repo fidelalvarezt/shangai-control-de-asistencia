@@ -3,7 +3,7 @@
 // IMPORTANTE: nunca toca llamadas a Supabase (*.supabase.co); esas siempre van
 // directo a la red, o las maneja la cola offline (bloque 3).
 
-const NOMBRE_CACHE = 'control-asistencia-shangai-v4';
+const NOMBRE_CACHE = 'control-asistencia-shangai-v5';
 
 const ARCHIVOS_APP = [
   '/',
@@ -19,6 +19,7 @@ const ARCHIVOS_APP = [
   '/js/registrar-sw.js',
   '/js/util.js',
   '/js/configuracion.js',
+  '/js/ver-clave.js',
   '/js/gps.js',
   '/js/db-local.js',
   '/js/registros.js',

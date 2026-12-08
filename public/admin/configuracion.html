@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Control de Asistencia - Configuracion</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#211f5c" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css" />
+  <link rel="stylesheet" href="/css/estilos.css" />
+</head>
+<body class="pantalla-admin">
+  <header class="encabezado-admin">
+    <h1>Control de Asistencia</h1>
+    <button id="btn-salir" class="btn-salir">Salir</button>
+  </header>
+
+  <main class="contenido-admin">
+    <a href="/admin/" class="enlace-volver">&larr; Volver al panel</a>
+
+    <div class="inicio-header">
+      <div>
+        <p class="eyebrow">Configuracion</p>
+        <h1>Configuracion de la empresa</h1>
+        <p class="fecha">Estas reglas aplican a todo el personal, no se configuran por persona.</p>
+      </div>
+    </div>
+
+    <div class="inicio-main-grid">
+      <section class="inicio-panel">
+        <div class="inicio-panel-head">
+          <h2>Horario laboral general</h2>
+        </div>
+        <div class="panel-body">
+          <form id="form-horario" class="formulario-alta">
+            <label for="cfg-hora-entrada">Hora de entrada esperada</label>
+            <input type="time" id="cfg-hora-entrada" />
+
+            <label for="cfg-hora-salida">Hora de salida esperada</label>
+            <input type="time" id="cfg-hora-salida" />
+
+            <label for="cfg-horas-jornada">Horas de jornada normal (para calcular extra)</label>
+            <input type="number" id="cfg-horas-jornada" min="1" max="12" step="0.5" />
+
+            <button type="submit" id="btn-guardar-horario">Guardar horario</button>
+          </form>
+          <p id="mensaje-horario" class="mensaje-confirmacion" hidden></p>
+        </div>
+      </section>
+
+      <section class="inicio-panel">
+        <div class="inicio-panel-head">
+          <h2>Ubicacion de la empresa</h2>
+        </div>
+        <div class="panel-body">
+          <p class="aviso-temporal">
+            Esta ubicacion no cambia (es la misma desde hace 13 años), asi que no es un dato
+            editable aqui. Se usa para marcar automaticamente en los registros de cada tecnico
+            cuando su entrada o salida fue hecha desde la empresa.
+          </p>
+          <p id="enlace-ubicacion-actual"></p>
+        </div>
+      </section>
+
+      <section class="inicio-panel">
+        <div class="inicio-panel-head">
+          <h2>Dar de alta un tecnico</h2>
+        </div>
+        <div class="panel-body">
+          <form id="form-nuevo-tecnico" class="formulario-alta">
+            <label for="nt-nombre">Nombre completo</label>
+            <input id="nt-nombre" type="text" required />
+
+            <label for="nt-correo">Correo</label>
+            <input id="nt-correo" type="email" required />
+
+            <label for="nt-categoria">Categoria</label>
+            <select id="nt-categoria" required>
+              <option value="" disabled selected>Selecciona una categoria</option>
+              <option value="oficina">Oficina</option>
+              <option value="ingenieria">Ingenieria</option>
+              <option value="tecnicos">Tecnicos</option>
+            </select>
+
+            <button type="submit" id="btn-crear-tecnico">Crear cuenta de tecnico</button>
+          </form>
+          <p id="mensaje-alta" class="mensaje-confirmacion" hidden></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script src="/js/supabase-cliente.js"></script>
+  <script src="/js/sesion.js"></script>
+  <script src="/js/registrar-sw.js"></script>
+  <script src="/js/util.js"></script>
+  <script src="/js/configuracion.js"></script>
+  <script src="/admin/configuracion.js"></script>
+</body>
+</html>

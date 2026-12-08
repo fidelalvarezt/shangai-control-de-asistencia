@@ -1,0 +1,17 @@
+{
+  "name": "control-asistencia-shangai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Control de asistencia - Shangai Importaciones",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "@supabase/supabase-js": "^2.45.4",
+    "web-push": "^3.6.7"
+  }
+}

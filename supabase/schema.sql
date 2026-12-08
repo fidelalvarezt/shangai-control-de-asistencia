@@ -1,0 +1,138 @@
+-- Esquema MINIMO que necesita "Control de Asistencia" (v41).
+-- Pegar completo en Supabase > SQL Editor de un proyecto NUEVO.
+-- Despues: crear el primer usuario en Authentication > Users y ejecutar el bloque
+-- "PRIMER ADMINISTRADOR" del final con su id.
+
+-- ===== Tipos =====
+create type rol as enum ('admin', 'supervisor', 'tecnico');
+create type categoria_empleado as enum ('oficina', 'ingenieria', 'tecnicos');
+create type tipo_registro as enum ('entrada', 'salida', 'inicio_extra', 'fin_extra', 'inicio_comida', 'fin_comida');
+create type origen_registro as enum ('online', 'offline');
+
+-- ===== Tablas =====
+create table perfiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nombre text not null,
+  rol rol not null default 'tecnico',
+  categoria categoria_empleado,           -- 'tecnicos' activa el flujo de comida
+  activo boolean not null default true,
+  tarifa_hora numeric,
+  creado_en timestamptz not null default now()
+);
+
+create table registros (
+  id uuid primary key default gen_random_uuid(),
+  tecnico_id uuid not null references perfiles(id),
+  tipo tipo_registro not null,
+  ts_servidor timestamptz not null default now(),   -- hora oficial
+  ts_dispositivo timestamptz,
+  dispositivo text,
+  origen origen_registro not null default 'online',
+  nota text,
+  lat double precision,
+  lng double precision,
+  precision_m numeric,
+  creado_en timestamptz not null default now()
+);
+create index registros_tecnico_ts on registros (tecnico_id, ts_servidor desc);
+
+create table ubicaciones_tiempo_real (
+  id uuid primary key default gen_random_uuid(),
+  tecnico_id uuid not null references perfiles(id),
+  ts_servidor timestamptz not null default now(),
+  lat double precision not null,
+  lng double precision not null,
+  precision_m numeric
+);
+create index ubic_tecnico_ts on ubicaciones_tiempo_real (tecnico_id, ts_servidor desc);
+
+create table suscripciones_push (
+  id uuid primary key default gen_random_uuid(),
+  tecnico_id uuid not null references perfiles(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  creado_en timestamptz not null default now()
+);
+
+-- Una sola fila (id = 1). Cambia las horas a las de la empresa.
+create table configuracion_empresa (
+  id integer primary key default 1 check (id = 1),
+  hora_entrada time,
+  hora_salida time,
+  horas_jornada numeric not null default 8,
+  actualizado_en timestamptz not null default now()
+);
+insert into configuracion_empresa (hora_entrada, hora_salida, horas_jornada)
+values ('08:00', '17:00', 8);
+
+create table notificaciones_retardo_enviadas (
+  tecnico_id uuid not null references perfiles(id) on delete cascade,
+  fecha date not null,
+  enviado_en timestamptz not null default now(),
+  primary key (tecnico_id, fecha)
+);
+
+-- ===== Rol del usuario actual (lo usan las politicas) =====
+create or replace function public.mi_rol()
+returns rol language sql stable security definer set search_path to 'public' as $$
+  select rol from perfiles where id = auth.uid()
+$$;
+
+-- ===== Los registros no se pueden editar ni borrar =====
+create or replace function bloquear_cambios() returns trigger language plpgsql as $$
+begin raise exception 'Esta tabla es solo de lectura/insercion'; end $$;
+create trigger registros_no_update_delete before update or delete on registros
+  for each row execute function bloquear_cambios();
+create trigger registros_no_truncate before truncate on registros
+  for each statement execute function bloquear_cambios();
+
+-- La hora oficial la pone el servidor, no el celular.
+create or replace function registros_forzar_hora() returns trigger language plpgsql as $$
+begin
+  -- El administrador (service role, sin auth.uid) puede agregar registros con hora propia.
+  if auth.uid() is not null then new.ts_servidor := now(); end if;
+  return new;
+end $$;
+create trigger registros_normalizar_insert before insert on registros
+  for each row execute function registros_forzar_hora();
+
+-- ===== RLS =====
+alter table perfiles enable row level security;
+alter table registros enable row level security;
+alter table ubicaciones_tiempo_real enable row level security;
+alter table suscripciones_push enable row level security;
+alter table configuracion_empresa enable row level security;
+alter table notificaciones_retardo_enviadas enable row level security;
+
+create policy perfiles_select on perfiles for select using (id = auth.uid() or mi_rol() = 'admin');
+create policy perfiles_admin_all on perfiles for all using (mi_rol() = 'admin') with check (mi_rol() = 'admin');
+
+create policy registros_insert_propio on registros for insert
+  with check (tecnico_id = auth.uid() and mi_rol() = 'tecnico');
+create policy registros_select_propio on registros for select
+  using (tecnico_id = auth.uid() or mi_rol() in ('admin', 'supervisor'));
+
+create policy ubicaciones_insert_propia on ubicaciones_tiempo_real for insert
+  with check (tecnico_id = auth.uid());
+create policy ubicaciones_select_propio on ubicaciones_tiempo_real for select
+  using (tecnico_id = auth.uid() or mi_rol() in ('admin', 'supervisor'));
+
+create policy suscripciones_select_propio on suscripciones_push for select
+  using (tecnico_id = auth.uid() or mi_rol() = 'admin');
+create policy suscripciones_insert_propio on suscripciones_push for insert with check (tecnico_id = auth.uid());
+create policy suscripciones_update_propio on suscripciones_push for update
+  using (tecnico_id = auth.uid()) with check (tecnico_id = auth.uid());
+create policy suscripciones_delete_propio on suscripciones_push for delete using (tecnico_id = auth.uid());
+
+create policy configuracion_select_todos on configuracion_empresa for select using (auth.uid() is not null);
+create policy configuracion_update_admin on configuracion_empresa for update
+  using (mi_rol() = 'admin') with check (mi_rol() = 'admin');
+create policy configuracion_insert_admin on configuracion_empresa for insert with check (mi_rol() = 'admin');
+
+create policy retardos_select_admin on notificaciones_retardo_enviadas for select using (mi_rol() = 'admin');
+
+-- ===== PRIMER ADMINISTRADOR =====
+-- 1) Crea el usuario en Authentication > Users (correo + contrasena, "Auto Confirm").
+-- 2) Reemplaza el UUID y el nombre y ejecuta:
+-- insert into perfiles (id, nombre, rol) values ('UUID-DEL-USUARIO', 'Administrador', 'admin');

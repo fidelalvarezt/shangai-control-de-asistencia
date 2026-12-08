@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Control de Asistencia - Historial del tecnico</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#211f5c" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css" />
+  <link rel="stylesheet" href="/css/estilos.css" />
+</head>
+<body class="pantalla-admin">
+  <header class="encabezado-admin">
+    <h1>Control de Asistencia</h1>
+    <button id="btn-salir" class="btn-salir">Salir</button>
+  </header>
+
+  <main class="contenido-admin">
+    <a href="/admin/" class="enlace-volver">&larr; Volver al panel</a>
+
+    <div class="inicio-header">
+      <div>
+        <p class="eyebrow">Historial del tecnico</p>
+        <h1 id="nombre-tecnico">Cargando...</h1>
+        <p class="fecha" id="detalle-tecnico"></p>
+      </div>
+      <div class="acciones-tecnico">
+        <button type="button" id="btn-alternar-activo" class="btn-mini" hidden>...</button>
+        <button type="button" id="btn-eliminar-tecnico" class="btn-mini btn-mini-peligro" hidden>Eliminar</button>
+      </div>
+    </div>
+
+
+    <section class="inicio-panel">
+      <div class="inicio-panel-head">
+        <h2>Ubicacion en este momento</h2>
+        <span id="indicador-jornada" class="badge badge-inactivo">...</span>
+      </div>
+      <div class="panel-body">
+        <button type="button" id="btn-solicitar-ubicacion" class="btn-mini">
+          <i class="ti ti-current-location" aria-hidden="true"></i> Solicitar ubicacion ahora
+        </button>
+        <p id="mensaje-solicitar-ubicacion" class="mensaje-horario-inline"></p>
+        <div id="panel-ubicacion-actual">
+          <p class="historial-vacio">Cargando...</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="inicio-panel">
+      <div class="inicio-panel-head">
+        <h2>Fecha, entrada y salida (con ubicacion)</h2>
+      </div>
+      <div class="panel-body">
+        <div class="filtro-fecha">
+          <label for="filtro-fecha-historial">Fecha</label>
+          <input type="date" id="filtro-fecha-historial" />
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla-asistencia">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Entrada</th>
+                <th>Inicio comida</th>
+                <th>Fin comida</th>
+                <th>Salida</th>
+                <th>Horas</th>
+                <th>Extra</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo-tabla-tecnico"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="inicio-panel">
+      <div class="inicio-panel-head">
+        <h2>Agregar registro (correccion de administrador)</h2>
+      </div>
+      <div class="panel-body">
+        <p class="aviso-temporal">
+          Usa esto solo cuando al tecnico se le olvido checar algo por completo. La bitacora
+          nunca se edita: esto agrega un renglon nuevo, marcado como agregado por ti. Si ya
+          existe un registro de ese tipo ese dia, se toma en cuenta el de la hora mas temprana.
+        </p>
+        <form id="form-correccion" class="formulario-alta">
+          <label for="corr-tipo">Tipo de registro</label>
+          <select id="corr-tipo" required>
+            <option value="entrada">Entrada</option>
+            <option value="salida">Salida</option>
+          </select>
+
+          <label for="corr-fecha">Fecha</label>
+          <input type="date" id="corr-fecha" required />
+
+          <label for="corr-hora">Hora</label>
+          <input type="time" id="corr-hora" required />
+
+          <button type="submit" id="btn-agregar-registro">Agregar registro</button>
+        </form>
+        <p id="mensaje-correccion" class="mensaje-confirmacion" hidden></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script src="/js/supabase-cliente.js"></script>
+  <script src="/js/sesion.js"></script>
+  <script src="/js/registrar-sw.js"></script>
+  <script src="/js/util.js"></script>
+  <script src="/js/configuracion.js"></script>
+  <script src="/js/admin-datos.js"></script>
+  <script src="/admin/tecnico.js"></script>
+</body>
+</html>

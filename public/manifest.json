@@ -1,0 +1,16 @@
+{
+  "name": "Control de Asistencia - Shangai Importaciones",
+  "short_name": "Control Asistencia",
+  "description": "Registro de entrada, comida y salida para tecnicos de campo",
+  "start_url": "/tecnico/login.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#211f5c",
+  "theme_color": "#211f5c",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

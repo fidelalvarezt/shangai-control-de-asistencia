@@ -1,0 +1,424 @@
+// Servidor web de "Control de Asistencia".
+// (1) Sirve los archivos de la app (carpeta "public").
+// (2) Entrega al navegador las claves publicas de Supabase y VAPID mediante /config.js.
+// (3) Expone /api/tecnicos: unico lugar donde se puede crear/eliminar una cuenta de
+//     tecnico, porque para eso hace falta la clave secreta "service_role" de Supabase,
+//     que nunca debe llegar al navegador.
+// (4) Revisa cada minuto si algun tecnico con horario configurado no ha registrado su
+//     entrada 5 minutos despues de su hora, y si es asi le manda una notificacion push.
+
+const express = require('express');
+const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
+const webpush = require('web-push');
+
+const app = express();
+app.use(express.json());
+
+const PUERTO = process.env.PORT || 3000;
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@example.com';
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.warn('AVISO: faltan las variables de entorno SUPABASE_URL y/o SUPABASE_ANON_KEY');
+}
+if (!SUPABASE_SERVICE_ROLE_KEY) {
+  console.warn('AVISO: falta SUPABASE_SERVICE_ROLE_KEY. La creacion de tecnicos no va a funcionar hasta agregarla.');
+}
+if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+  console.warn('AVISO: faltan las llaves VAPID. Las notificaciones de retardo no van a funcionar.');
+} else {
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
+
+// Cliente con permisos de administrador: SOLO se usa aqui, en el servidor. Nunca se manda al navegador.
+const clienteAdmin = SUPABASE_SERVICE_ROLE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+  : null;
+
+// Las claves "anon" y VAPID_PUBLIC_KEY estan pensadas para ser publicas (viven en el
+// navegador). La seguridad de verdad la da RLS en la base de datos y la llave privada
+// VAPID (que nunca sale de aqui). Por eso es seguro entregarlas asi.
+app.get('/config.js', (req, res) => {
+  res.type('application/javascript');
+  res.send(
+    `window.SUPABASE_URL = ${JSON.stringify(SUPABASE_URL || '')};\n` +
+    `window.SUPABASE_ANON_KEY = ${JSON.stringify(SUPABASE_ANON_KEY || '')};\n` +
+    `window.VAPID_PUBLIC_KEY = ${JSON.stringify(VAPID_PUBLIC_KEY || '')};\n`
+  );
+});
+
+// Confirma que quien llama esta autenticado y es admin. Regresa el usuario o null.
+async function obtenerAdminDesdeToken(req) {
+  const encabezado = req.headers.authorization || '';
+  const token = encabezado.startsWith('Bearer ') ? encabezado.slice(7) : null;
+  if (!token || !clienteAdmin) return null;
+
+  const { data: { user }, error } = await clienteAdmin.auth.getUser(token);
+  if (error || !user) return null;
+
+  const { data: perfil } = await clienteAdmin
+    .from('perfiles')
+    .select('rol')
+    .eq('id', user.id)
+    .single();
+
+  return perfil && perfil.rol === 'admin' ? user : null;
+}
+
+// Crea la cuenta de acceso de un tecnico nuevo (solo un admin puede hacerlo).
+app.post('/api/tecnicos', async (req, res) => {
+  if (!clienteAdmin) {
+    return res.status(503).json({
+      error: 'Esta funcion todavia no esta configurada: falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.',
+    });
+  }
+
+  const admin = await obtenerAdminDesdeToken(req);
+  if (!admin) {
+    return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
+  }
+
+  const { nombre, correo, contrasena, categoria } = req.body || {};
+
+  if (!nombre || !correo || !contrasena) {
+    return res.status(400).json({ error: 'Falta nombre, correo o contrasena.' });
+  }
+  if (contrasena.length < 8) {
+    return res.status(400).json({ error: 'La contrasena debe tener al menos 8 caracteres.' });
+  }
+  const categoriasValidas = ['oficina', 'ingenieria', 'tecnicos'];
+  if (categoria && !categoriasValidas.includes(categoria)) {
+    return res.status(400).json({ error: 'Categoria invalida.' });
+  }
+
+  const { data: nuevoUsuario, error: errorCrear } = await clienteAdmin.auth.admin.createUser({
+    email: correo,
+    password: contrasena,
+    email_confirm: true,
+  });
+
+  if (errorCrear) {
+    const mensaje = errorCrear.message.includes('already been registered')
+      ? 'Ese correo ya tiene una cuenta.'
+      : errorCrear.message;
+    return res.status(400).json({ error: mensaje });
+  }
+
+  const { error: errorPerfil } = await clienteAdmin.from('perfiles').insert({
+    id: nuevoUsuario.user.id,
+    nombre,
+    rol: 'tecnico',
+    activo: true,
+    categoria: categoria || null,
+  });
+
+  if (errorPerfil) {
+    // Si el perfil no se pudo crear, no dejamos una cuenta de acceso huerfana.
+    await clienteAdmin.auth.admin.deleteUser(nuevoUsuario.user.id);
+    return res.status(400).json({ error: 'No se pudo crear el perfil: ' + errorPerfil.message });
+  }
+
+  res.json({ id: nuevoUsuario.user.id, nombre, correo });
+});
+
+// Elimina definitivamente la cuenta de un tecnico (solo admin).
+// SOLO se permite si el tecnico nunca registro asistencia: la bitacora de
+// registros es la fuente de la verdad de las horas trabajadas y nunca se
+// destruye. Si ya tiene registros, hay que desactivarlo en vez de borrarlo
+// (eso se hace directo desde el navegador, sin pasar por aqui).
+app.delete('/api/tecnicos/:id', async (req, res) => {
+  if (!clienteAdmin) {
+    return res.status(503).json({
+      error: 'Esta funcion todavia no esta configurada: falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.',
+    });
+  }
+
+  const admin = await obtenerAdminDesdeToken(req);
+  if (!admin) {
+    return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
+  }
+
+  const idTecnico = req.params.id;
+
+  const { count, error: errorConteo } = await clienteAdmin
+    .from('registros')
+    .select('id', { count: 'exact', head: true })
+    .eq('tecnico_id', idTecnico);
+
+  if (errorConteo) {
+    return res.status(400).json({ error: errorConteo.message });
+  }
+
+  if (count > 0) {
+    return res.status(409).json({
+      error: `Este tecnico ya tiene ${count} registro(s) de asistencia guardados. ` +
+        'No se puede eliminar sin perder ese historial de horas. Usa "Desactivar" en su lugar.',
+    });
+  }
+
+  const { error: errorBorrar } = await clienteAdmin.auth.admin.deleteUser(idTecnico);
+  if (errorBorrar) {
+    return res.status(400).json({ error: errorBorrar.message });
+  }
+
+  res.json({ ok: true });
+});
+
+// Agrega un registro a nombre de un tecnico (correccion de administrador).
+// La bitacora nunca se edita ni se borra: esto solo AGREGA un renglon nuevo,
+// marcado con una nota, para cuando a alguien se le olvido checar algo por completo.
+app.post('/api/registros', async (req, res) => {
+  if (!clienteAdmin) {
+    return res.status(503).json({
+      error: 'Esta funcion todavia no esta configurada: falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.',
+    });
+  }
+
+  const admin = await obtenerAdminDesdeToken(req);
+  if (!admin) {
+    return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
+  }
+
+  const { tecnicoId, tipo, fecha, hora } = req.body || {};
+
+  const tiposValidos = ['entrada', 'salida'];
+  if (!tecnicoId || !tiposValidos.includes(tipo) || !fecha || !hora) {
+    return res.status(400).json({ error: 'Falta tecnico, tipo, fecha u hora.' });
+  }
+
+  // fecha/hora vienen en hora local de Merida (UTC-6); se convierten a UTC a mano.
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const [horaNum, minutoNum] = hora.split(':').map(Number);
+  if (!anio || !mes || !dia || Number.isNaN(horaNum) || Number.isNaN(minutoNum)) {
+    return res.status(400).json({ error: 'Fecha u hora invalida.' });
+  }
+  const marcaTiempoUTC = new Date(Date.UTC(anio, mes - 1, dia, horaNum + HORAS_DIFERENCIA_MERIDA, minutoNum));
+
+  const { data, error } = await clienteAdmin
+    .from('registros')
+    .insert({
+      tecnico_id: tecnicoId,
+      tipo,
+      ts_servidor: marcaTiempoUTC.toISOString(),
+      ts_dispositivo: marcaTiempoUTC.toISOString(),
+      dispositivo: 'Agregado por administrador',
+      origen: 'online',
+      nota: 'agregado por administrador',
+    })
+    .select()
+    .single();
+
+  if (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  res.json({ ok: true, registro: data });
+});
+
+// Pide a un tecnico que comparta su ubicacion ahora mismo (solo admin).
+// Manda un push; el tecnico la comparte al tocar la notificacion (ver
+// service-worker.js y tecnico/app.js). No fuerza nada si no tiene
+// notificaciones activadas: en ese caso se avisa al admin.
+app.post('/api/tecnicos/:id/solicitar-ubicacion', async (req, res) => {
+  if (!clienteAdmin) {
+    return res.status(503).json({
+      error: 'Esta funcion todavia no esta configurada: falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.',
+    });
+  }
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    return res.status(503).json({ error: 'Las notificaciones push no estan configuradas en el servidor.' });
+  }
+
+  const admin = await obtenerAdminDesdeToken(req);
+  if (!admin) {
+    return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
+  }
+
+  const idTecnico = req.params.id;
+
+  const { data: tecnico, error: errorTecnico } = await clienteAdmin
+    .from('perfiles')
+    .select('nombre')
+    .eq('id', idTecnico)
+    .single();
+
+  if (errorTecnico || !tecnico) {
+    return res.status(404).json({ error: 'Tecnico no encontrado.' });
+  }
+
+  const { data: suscripciones, error: errorSuscripciones } = await clienteAdmin
+    .from('suscripciones_push')
+    .select('endpoint, p256dh, auth')
+    .eq('tecnico_id', idTecnico);
+
+  if (errorSuscripciones) {
+    return res.status(400).json({ error: errorSuscripciones.message });
+  }
+
+  if (!suscripciones || suscripciones.length === 0) {
+    return res.status(409).json({
+      error: `${tecnico.nombre} no tiene las notificaciones activadas en su celular, asi que no se le puede avisar.`,
+    });
+  }
+
+  const payload = JSON.stringify({
+    tipo: 'solicitud_ubicacion',
+    titulo: 'Se solicita tu ubicacion',
+    cuerpo: 'La oficina quiere saber donde estas ahorita. Toca para compartir tu ubicacion.',
+  });
+
+  let enviados = 0;
+  for (const suscripcion of suscripciones) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: suscripcion.endpoint, keys: { p256dh: suscripcion.p256dh, auth: suscripcion.auth } },
+        payload
+      );
+      enviados++;
+    } catch (errorEnvio) {
+      if (errorEnvio.statusCode === 404 || errorEnvio.statusCode === 410) {
+        await clienteAdmin.from('suscripciones_push').delete().eq('endpoint', suscripcion.endpoint);
+      } else {
+        console.error('Error enviando solicitud de ubicacion:', errorEnvio.message);
+      }
+    }
+  }
+
+  if (enviados === 0) {
+    return res.status(409).json({
+      error: `No se pudo avisarle a ${tecnico.nombre}; sus notificaciones ya no son validas (tendria que volver a activarlas en su celular).`,
+    });
+  }
+
+  res.json({ ok: true, enviados });
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---------- Vigilante de retardos ----------
+// Merida (Yucatan) ya no cambia de horario (reforma 2022): siempre UTC-6.
+// Como el servidor corre en UTC, el ajuste se hace a mano en vez de usar
+// una libreria de zonas horarias.
+const HORAS_DIFERENCIA_MERIDA = 6;
+
+function horaMeridaAhora() {
+  const desplazada = new Date(Date.now() - HORAS_DIFERENCIA_MERIDA * 60 * 60 * 1000);
+  return {
+    anio: desplazada.getUTCFullYear(),
+    mes: desplazada.getUTCMonth(),
+    dia: desplazada.getUTCDate(),
+    horas: desplazada.getUTCHours(),
+    minutos: desplazada.getUTCMinutes(),
+  };
+}
+
+function limitesDelDiaMeridaUTC(anio, mes, dia) {
+  // Medianoche en Merida equivale a las 06:00 UTC del mismo dia (UTC-6).
+  const inicio = new Date(Date.UTC(anio, mes, dia, HORAS_DIFERENCIA_MERIDA, 0, 0));
+  const fin = new Date(inicio.getTime() + 24 * 60 * 60 * 1000);
+  return { inicio, fin };
+}
+
+async function revisarRetardos() {
+  if (!clienteAdmin || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return;
+
+  try {
+    const { data: config } = await clienteAdmin
+      .from('configuracion_empresa')
+      .select('hora_entrada')
+      .eq('id', 1)
+      .single();
+
+    // Sin horario general configurado, no hay nada que revisar para nadie.
+    if (!config || !config.hora_entrada) return;
+
+    const ahora = horaMeridaAhora();
+    const minutosAhora = ahora.horas * 60 + ahora.minutos;
+    const [horaEsperada, minutoEsperado] = config.hora_entrada.split(':').map(Number);
+    const minutosLimite = horaEsperada * 60 + minutoEsperado + 5;
+    if (minutosAhora < minutosLimite) return;
+
+    const { inicio, fin } = limitesDelDiaMeridaUTC(ahora.anio, ahora.mes, ahora.dia);
+    const fechaHoy = `${ahora.anio}-${String(ahora.mes + 1).padStart(2, '0')}-${String(ahora.dia).padStart(2, '0')}`;
+
+    const { data: tecnicos, error: errorTecnicos } = await clienteAdmin
+      .from('perfiles')
+      .select('id, nombre')
+      .eq('rol', 'tecnico')
+      .eq('activo', true);
+
+    if (errorTecnicos || !tecnicos) return;
+
+    for (const tecnico of tecnicos) {
+      const { data: yaNotificado } = await clienteAdmin
+        .from('notificaciones_retardo_enviadas')
+        .select('tecnico_id')
+        .eq('tecnico_id', tecnico.id)
+        .eq('fecha', fechaHoy)
+        .maybeSingle();
+
+      if (yaNotificado) continue;
+
+      const { count: registrosEntrada } = await clienteAdmin
+        .from('registros')
+        .select('id', { count: 'exact', head: true })
+        .eq('tecnico_id', tecnico.id)
+        .eq('tipo', 'entrada')
+        .gte('ts_servidor', inicio.toISOString())
+        .lt('ts_servidor', fin.toISOString());
+
+      if (registrosEntrada > 0) continue;
+
+      const { data: suscripciones } = await clienteAdmin
+        .from('suscripciones_push')
+        .select('endpoint, p256dh, auth')
+        .eq('tecnico_id', tecnico.id);
+
+      if (suscripciones && suscripciones.length > 0) {
+        const payload = JSON.stringify({
+          titulo: 'Retardo en tu entrada',
+          cuerpo: `${tecnico.nombre}, aun no registras tu entrada (el horario es a las ${config.hora_entrada.slice(0, 5)}). Toca para checar.`,
+        });
+
+        for (const suscripcion of suscripciones) {
+          try {
+            await webpush.sendNotification(
+              { endpoint: suscripcion.endpoint, keys: { p256dh: suscripcion.p256dh, auth: suscripcion.auth } },
+              payload
+            );
+          } catch (errorEnvio) {
+            if (errorEnvio.statusCode === 404 || errorEnvio.statusCode === 410) {
+              // El navegador revoco esta suscripcion; se borra para no reintentar en vano.
+              await clienteAdmin.from('suscripciones_push').delete().eq('endpoint', suscripcion.endpoint);
+            } else {
+              console.error('Error enviando notificacion push:', errorEnvio.message);
+            }
+          }
+        }
+      }
+
+      await clienteAdmin
+        .from('notificaciones_retardo_enviadas')
+        .insert({ tecnico_id: tecnico.id, fecha: fechaHoy });
+    }
+  } catch (error) {
+    console.error('Error revisando retardos:', error.message);
+  }
+}
+
+if (clienteAdmin && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+  setInterval(revisarRetardos, 60 * 1000);
+  revisarRetardos();
+}
+
+app.listen(PUERTO, () => {
+  console.log(`Control de Asistencia escuchando en el puerto ${PUERTO}`);
+});

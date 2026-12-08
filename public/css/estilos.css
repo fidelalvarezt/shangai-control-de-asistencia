@@ -1,0 +1,1199 @@
+/* Estilos generales de Control de Asistencia.
+   Paleta y tipografia iguales a las del cotizador de AyC del sureste,
+   para que ambas apps se sientan de la misma familia.
+   Prioridad: movil primero, botones grandes, alto contraste
+   (la app se usa en la calle, muchas veces a pleno sol). */
+
+:root {
+  --azul: #211f5c;
+  --azul-oscuro: #17153f;
+  --naranja: #f5821f;
+  --naranja-oscuro: #d96c10;
+  --verde: #1a8f4c;
+  --verde-oscuro: #136b39;
+  --rojo: #b3261e;
+  --gris-fondo: #f5f6fb;
+  --gris-texto: #17171a;
+  --gris-tenue: #6b6d84;
+  --borde: #e2e3ef;
+  --blanco: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--gris-fondo);
+  color: var(--gris-texto);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+}
+
+/* ---------- Pantalla de login ---------- */
+
+.pantalla-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url("/img/login-bg.jpg") center top / cover no-repeat;
+  padding: 20px;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.logo-login {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  margin: 0 auto 22px;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.35));
+}
+
+.tarjeta-login {
+  background: var(--blanco);
+  border-radius: 16px;
+  padding: 32px 24px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px -20px rgba(10, 9, 40, 0.55);
+}
+
+.tarjeta-login h1 {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0 0 22px;
+  color: var(--azul);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.subtitulo {
+  margin: -16px 0 22px;
+  color: var(--gris-tenue);
+  font-size: 14px;
+}
+
+.tarjeta-login form {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 6px;
+}
+
+.tarjeta-login label {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+.tarjeta-login input {
+  font-size: 18px;
+  padding: 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 10px;
+}
+
+.tarjeta-login input:focus {
+  outline: none;
+  border-color: var(--azul);
+}
+
+.tarjeta-login button {
+  margin-top: 20px;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--naranja);
+  color: var(--blanco);
+}
+
+.tarjeta-login button:active {
+  background: var(--naranja-oscuro);
+}
+
+.tarjeta-login button:disabled {
+  opacity: 0.6;
+}
+
+.mensaje-error {
+  margin-top: 16px;
+  color: var(--rojo);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.mensaje-cargando {
+  margin-top: 16px;
+  color: var(--gris-tenue);
+  font-size: 14px;
+}
+
+/* ---------- Pantalla principal del tecnico ---------- */
+
+.pantalla-tecnico {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.encabezado-tecnico {
+  background: var(--azul);
+  color: var(--blanco);
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 4px solid var(--naranja);
+}
+
+.encabezado-tecnico .saludo {
+  margin: 0;
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.encabezado-tecnico .ciudad {
+  margin: 2px 0 0;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.btn-salir {
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--blanco);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.contenido-tecnico {
+  flex: 1;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+/* ---------- Tarjeta principal (reloj + boton) y mini dashboard de stats ---------- */
+
+.tarjeta-hero {
+  max-width: 420px;
+  margin: 0 auto;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 18px;
+  padding: 22px 20px 26px;
+  box-shadow: 0 1px 3px rgba(23, 23, 26, 0.04);
+}
+
+.reloj {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 42px;
+  font-weight: 800;
+  color: var(--azul);
+  margin: 0 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.estado-actual {
+  margin: 0 0 20px;
+  color: var(--gris-tenue);
+  font-size: 15px;
+}
+
+.tarjeta-hero .boton-inteligente {
+  margin: 0 auto;
+}
+
+.tarjeta-hero .mensaje-confirmacion {
+  margin: 18px auto 0;
+}
+
+.stats-grid-tecnico {
+  max-width: 420px;
+  margin: 12px auto 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-card-tecnico {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.stat-card-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--gris-tenue);
+}
+
+.stat-card-valor {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Variante mas ancha de las mismas tarjetas, para el panel del admin
+   (donde no hay que apretarlas a un ancho movil de 420px). */
+.stats-grid-resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stats-grid-resumen .stat-card-tecnico {
+  padding: 14px 10px;
+}
+
+.stat-card-tecnico.acc-verde .stat-card-valor {
+  color: var(--verde);
+}
+.stat-card-tecnico.acc-rojo .stat-card-valor {
+  color: var(--rojo);
+}
+.stat-card-tecnico.acc-gris .stat-card-valor {
+  color: var(--gris-tenue);
+}
+
+.banner-conexion {
+  max-width: 420px;
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.banner-conexion.sin-conexion {
+  background: #fbe9e7;
+  color: var(--rojo);
+}
+
+.banner-conexion.sincronizando {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.aviso-temporal {
+  color: var(--gris-tenue);
+  font-size: 14px;
+}
+
+/* ---------- Boton inteligente ---------- */
+
+.boton-inteligente {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 20px;
+  border: none;
+  border-radius: 18px;
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--blanco);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  transition: transform 0.05s ease-in-out;
+}
+
+.boton-inteligente:active {
+  transform: scale(0.98);
+}
+
+.boton-inteligente:disabled {
+  opacity: 0.75;
+}
+
+.boton-entrada {
+  background: var(--verde);
+}
+.boton-entrada:active {
+  background: var(--verde-oscuro);
+}
+
+.boton-inicio-comida {
+  background: #d97706;
+}
+.boton-inicio-comida:active {
+  background: #b45309;
+}
+
+.boton-fin-comida {
+  background: var(--azul);
+}
+.boton-fin-comida:active {
+  background: var(--azul-oscuro);
+}
+
+.boton-salida {
+  background: var(--rojo);
+}
+.boton-salida:active {
+  background: #922019;
+}
+
+.boton-terminado {
+  background: var(--gris-tenue);
+}
+
+.mensaje-confirmacion {
+  max-width: 420px;
+  margin: 18px auto 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mensaje-confirmacion.exito {
+  background: #dcfce7;
+  color: var(--verde-oscuro);
+}
+
+.mensaje-confirmacion.advertencia {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* ---------- Historial (hoy / semana) ---------- */
+
+.seccion-historial {
+  max-width: 420px;
+  margin: 32px auto 0;
+  text-align: left;
+}
+
+.seccion-historial h2 {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--azul);
+  margin: 0 0 10px;
+}
+
+.lista-historial {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lista-historial li {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.historial-vacio {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.historial-pendiente {
+  border-left: 4px solid var(--naranja);
+}
+
+.historial-retardo {
+  border-left: 4px solid var(--rojo);
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.celda-retardo {
+  color: var(--rojo);
+  font-weight: 700;
+}
+
+.etiqueta-retardo {
+  display: inline-block;
+  background: #fbe9e7;
+  color: var(--rojo);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.etiqueta-informativa {
+  display: inline-block;
+  background: var(--gris-fondo);
+  color: var(--gris-tenue);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.etiqueta-empresa {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #e8f0fe;
+  color: var(--azul);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.etiqueta-empresa i {
+  font-size: 11px;
+}
+
+.btn-omitir-comida {
+  display: block;
+  margin: 14px auto 0;
+  background: none;
+  border: none;
+  color: var(--gris-tenue);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 6px;
+}
+
+.btn-omitir-comida[hidden] {
+  display: none;
+}
+
+/* ---------- Cambiar mi contrasena (pantalla del tecnico) ---------- */
+
+.seccion-cuenta {
+  max-width: 420px;
+  margin: 28px auto 0;
+  text-align: center;
+}
+
+.enlace-cambiar-contrasena {
+  background: none;
+  border: none;
+  color: var(--gris-tenue);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 6px;
+}
+
+.seccion-cuenta .formulario-alta {
+  text-align: left;
+  margin-top: 12px;
+}
+
+.ubicacion-actual-texto {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+
+.ubicacion-actual-texto .enlace-tecnico {
+  font-weight: 700;
+}
+
+.mapa-ubicacion {
+  display: block;
+  width: 100%;
+  height: 220px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+#btn-solicitar-ubicacion {
+  margin-bottom: 10px;
+}
+
+#mensaje-solicitar-ubicacion:empty {
+  display: none;
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+.tabla-semana {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+.tabla-semana th,
+.tabla-semana td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--borde);
+}
+
+.tabla-semana th {
+  background: var(--gris-fondo);
+  color: var(--azul);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+/* ---------- Panel admin: entorno tipo mini dashboard ---------- */
+
+.pantalla-admin {
+  min-height: 100vh;
+  background: var(--gris-fondo);
+}
+
+.encabezado-admin {
+  background: var(--azul);
+  color: var(--blanco);
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 4px solid var(--naranja);
+}
+
+.encabezado-admin h1 {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+.acciones-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-config {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--blanco);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.badge-categoria {
+  background: #eef2ff;
+  color: var(--azul);
+}
+
+.contenido-admin {
+  padding: 24px;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.enlace-volver {
+  display: inline-block;
+  color: var(--azul);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  margin-bottom: 14px;
+}
+
+.enlace-volver:hover {
+  text-decoration: underline;
+}
+
+.enlace-tecnico {
+  color: var(--azul);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.enlace-tecnico:hover {
+  color: var(--naranja-oscuro);
+  text-decoration: underline;
+}
+
+/* ---------- Encabezado de saludo (estilo "inicio" del cotizador) ---------- */
+
+.inicio-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.inicio-header .eyebrow {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gris-tenue);
+  margin: 0 0 4px;
+}
+
+.inicio-header h1 {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-weight: 800;
+  font-size: 1.8rem;
+  margin: 0;
+  letter-spacing: -0.01em;
+  color: var(--azul);
+}
+
+.inicio-header .fecha {
+  color: var(--gris-tenue);
+  font-size: 0.9rem;
+  margin: 6px 0 0;
+}
+
+/* ---------- Resumen del dia: tarjetas por tecnico ---------- */
+
+.panel-resumen-dia .inicio-panel-head input[type="date"] {
+  font-size: 13px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+  align-self: center;
+}
+
+.subtitulo-panel {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--gris-tenue);
+}
+
+.grid-tecnicos-dia {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.tarjeta-tecnico-dia {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-top: 3px solid #9ca3af;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.tarjeta-tecnico-dia:hover {
+  box-shadow: 0 8px 20px -8px rgba(23, 23, 26, 0.18);
+  transform: translateY(-2px);
+}
+
+.tarjeta-tecnico-dia.estado-a-tiempo {
+  border-top-color: var(--verde);
+}
+.tarjeta-tecnico-dia.estado-retardo {
+  border-top-color: var(--rojo);
+}
+.tarjeta-tecnico-dia.estado-sin-registrar {
+  border-top-color: #9ca3af;
+}
+
+.tecnico-dia-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.tecnico-dia-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  background: var(--gris-fondo);
+  color: var(--gris-tenue);
+}
+
+.estado-a-tiempo .tecnico-dia-avatar {
+  background: #dcfce7;
+  color: var(--verde-oscuro);
+}
+.estado-retardo .tecnico-dia-avatar {
+  background: #fbe9e7;
+  color: var(--rojo);
+}
+
+.tecnico-dia-identidad {
+  min-width: 0;
+}
+
+.tecnico-dia-nombre {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gris-texto);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tecnico-dia-categoria {
+  font-size: 10.5px;
+  color: var(--gris-tenue);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tecnico-dia-hora {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 25px;
+  font-weight: 800;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+
+.tecnico-dia-hora-vacio {
+  color: var(--gris-tenue);
+}
+
+.tecnico-dia-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tecnico-dia-estado-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gris-fondo);
+  color: var(--gris-tenue);
+}
+
+.estado-a-tiempo .tecnico-dia-estado-pill {
+  background: #dcfce7;
+  color: var(--verde-oscuro);
+}
+.estado-retardo .tecnico-dia-estado-pill {
+  background: #fbe9e7;
+  color: var(--rojo);
+}
+
+.tecnico-dia-estado-pill i {
+  font-size: 12px;
+}
+
+.tecnico-dia-ubicacion {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--azul);
+  text-decoration: none;
+}
+
+.tecnico-dia-ubicacion:hover {
+  color: var(--naranja-oscuro);
+  text-decoration: underline;
+}
+
+.tecnico-dia-ubicacion i {
+  font-size: 12px;
+}
+
+/* ---------- Layout principal de dos columnas ---------- */
+
+.inicio-main-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .inicio-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inicio-panel {
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(23, 23, 26, 0.04);
+  overflow: hidden;
+}
+
+.inicio-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.inicio-panel-head h2 {
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--azul);
+  margin: 0;
+}
+
+.panel-body {
+  padding: 18px;
+}
+
+/* ---------- Tabla de asistencia (vive en la pagina de cada tecnico) ---------- */
+
+.filtro-fecha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.filtro-fecha label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-tenue);
+}
+
+.filtro-fecha input[type="date"] {
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+}
+
+.tabla-asistencia {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--blanco);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  min-width: 640px;
+}
+
+.tabla-asistencia th,
+.tabla-asistencia td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+.tabla-asistencia th {
+  background: var(--gris-fondo);
+  color: var(--azul);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+/* Cada celda de hora muestra la hora arriba y, si hay GPS, las coordenadas
+   visibles debajo (no escondidas en un hover) con link a Google Maps. */
+.hora-registro {
+  display: block;
+  font-weight: 600;
+}
+
+.enlace-ubicacion {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gris-tenue);
+  text-decoration: none;
+}
+
+.enlace-ubicacion:hover {
+  color: var(--naranja-oscuro);
+  text-decoration: underline;
+}
+
+.enlace-ubicacion i {
+  font-size: 12px;
+  margin-right: 2px;
+}
+
+/* ---------- Buscador de tecnicos ---------- */
+
+.input-buscador {
+  display: block;
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+
+.input-buscador:focus {
+  outline: none;
+  border-color: var(--azul);
+}
+
+/* ---------- Lista de tecnicos (solo navegacion; la gestion vive en su pagina) ---------- */
+
+.lista-tecnicos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.fila-tecnico {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.fila-tecnico:hover {
+  background: var(--gris-fondo);
+  border-color: var(--azul);
+}
+
+.fila-tecnico > i {
+  color: var(--gris-tenue);
+  font-size: 16px;
+}
+
+.fila-tecnico-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  font-size: 14px;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.badge-activo {
+  background: #dcfce7;
+  color: var(--verde-oscuro);
+}
+
+.badge-inactivo {
+  background: #f1f2f6;
+  color: var(--gris-tenue);
+}
+
+/* ---------- Acciones en la pagina de un tecnico (desactivar/reactivar, eliminar) ---------- */
+
+.acciones-tecnico {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-horario-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+
+.panel-horario-body label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-tenue);
+}
+
+.panel-horario-body input[type="time"] {
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+}
+
+.mensaje-horario-inline {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mensaje-horario-inline.exito {
+  color: var(--verde-oscuro);
+}
+
+.mensaje-horario-inline.error {
+  color: var(--rojo);
+}
+
+.btn-mini {
+  border: 1.5px solid var(--azul);
+  background: var(--blanco);
+  color: var(--azul);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.btn-mini-peligro {
+  border-color: var(--rojo);
+  color: var(--rojo);
+}
+
+/* ---------- Alta de tecnicos ---------- */
+/* Vive dentro de .inicio-panel > .panel-body, que ya trae tarjeta y padding. */
+
+.formulario-alta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formulario-alta label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 10px;
+}
+
+.formulario-alta input {
+  font-size: 16px;
+  padding: 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+}
+
+.formulario-alta input:focus {
+  outline: none;
+  border-color: var(--azul);
+}
+
+.formulario-alta button {
+  margin-top: 18px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--naranja);
+  color: var(--blanco);
+}
+
+.formulario-alta button:active {
+  background: var(--naranja-oscuro);
+}
+
+.formulario-alta button:disabled {
+  opacity: 0.6;
+}
+
+#mensaje-alta {
+  margin-top: 14px;
+}
+
+/* ---------- Reportes (exportar a Excel) ---------- */
+
+.selector-periodo {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.opcion-periodo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 0;
+  cursor: pointer;
+}
+
+/* Sobrescribe el estilo generico de ".formulario-alta input" (pensado para
+   campos de texto): un radio no debe verse como una caja con borde y relleno. */
+.opcion-periodo input[type="radio"] {
+  width: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  accent-color: var(--azul);
+}
+
+#campo-semana,
+#campo-mes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

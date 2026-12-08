@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Control de Asistencia - Panel Admin</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#211f5c" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css" />
+  <link rel="stylesheet" href="/css/estilos.css" />
+</head>
+<body class="pantalla-admin">
+  <header class="encabezado-admin">
+    <h1>Control de Asistencia</h1>
+    <div class="acciones-encabezado">
+      <a href="/admin/reportes.html" class="btn-config" title="Reportes de asistencia">
+        <i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Reportes
+      </a>
+      <a href="/admin/configuracion.html" class="btn-config" title="Configuracion de la empresa">
+        <i class="ti ti-settings" aria-hidden="true"></i> Configuracion
+      </a>
+      <button id="btn-salir" class="btn-salir">Salir</button>
+    </div>
+  </header>
+
+  <main class="contenido-admin">
+    <div class="inicio-header">
+      <div>
+        <p class="eyebrow">Panel de administracion</p>
+        <h1 id="saludo-admin">Hola...</h1>
+        <p class="fecha" id="fecha-hoy"></p>
+      </div>
+    </div>
+
+    <section class="inicio-panel panel-resumen-dia">
+      <div class="inicio-panel-head">
+        <div>
+          <h2>Resumen del dia — a que hora entraron</h2>
+          <p class="subtitulo-panel" id="subtitulo-hora-esperada"></p>
+        </div>
+        <input type="date" id="fecha-resumen-dia" />
+      </div>
+      <div class="panel-body">
+        <div class="stats-grid-resumen">
+          <div class="stat-card-tecnico acc-verde">
+            <span class="stat-card-label">A tiempo</span>
+            <span class="stat-card-valor" id="stat-a-tiempo">-</span>
+          </div>
+          <div class="stat-card-tecnico acc-rojo">
+            <span class="stat-card-label">Retardo</span>
+            <span class="stat-card-valor" id="stat-retardo">-</span>
+          </div>
+          <div class="stat-card-tecnico acc-gris">
+            <span class="stat-card-label">Sin registrar</span>
+            <span class="stat-card-valor" id="stat-sin-registrar-dia">-</span>
+          </div>
+        </div>
+        <div class="grid-tecnicos-dia" id="grid-tecnicos-dia"></div>
+      </div>
+    </section>
+
+    <div class="inicio-main-grid">
+      <section class="inicio-panel">
+        <div class="inicio-panel-head">
+          <h2>Tecnicos</h2>
+        </div>
+        <div class="panel-body">
+          <input
+            type="search"
+            id="buscador-tecnicos"
+            class="input-buscador"
+            placeholder="Buscar tecnico por nombre..."
+          />
+          <ul id="lista-tecnicos" class="lista-tecnicos"></ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script src="/js/supabase-cliente.js"></script>
+  <script src="/js/sesion.js"></script>
+  <script src="/js/registrar-sw.js"></script>
+  <script src="/js/util.js"></script>
+  <script src="/js/configuracion.js"></script>
+  <script src="/js/admin-datos.js"></script>
+  <script src="/admin/app.js"></script>
+</body>
+</html>

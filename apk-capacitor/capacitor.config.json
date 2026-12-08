@@ -1,0 +1,9 @@
+{
+  "appId": "com.aycdelsureste.controlasistencia",
+  "appName": "Control de Asistencia",
+  "webDir": "www",
+  "server": {
+    "url": "https://control-tecnico-production.up.railway.app",
+    "cleartext": false
+  }
+}

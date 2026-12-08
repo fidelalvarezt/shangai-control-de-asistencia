@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Control de Asistencia</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#211f5c" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&display=swap" />
+  <link rel="stylesheet" href="/css/estilos.css" />
+</head>
+<body class="pantalla-tecnico">
+  <header class="encabezado-tecnico">
+    <div>
+      <p class="saludo" id="saludo">Hola...</p>
+      <p class="ciudad">Merida, Yucatan</p>
+    </div>
+    <button id="btn-salir" class="btn-salir">Salir</button>
+  </header>
+
+  <main class="contenido-tecnico">
+    <p id="banner-conexion" class="banner-conexion" hidden></p>
+
+    <section class="tarjeta-hero">
+      <p id="reloj" class="reloj"></p>
+      <p id="estado-actual" class="estado-actual"></p>
+
+      <button id="btn-accion" class="boton-inteligente">Cargando...</button>
+      <button id="btn-omitir-comida" class="btn-omitir-comida" hidden>Omitir comida y seguir trabajando</button>
+
+      <p id="mensaje-confirmacion" class="mensaje-confirmacion" hidden></p>
+    </section>
+
+    <div class="stats-grid-tecnico">
+      <div class="stat-card-tecnico">
+        <span class="stat-card-label">Entrada hoy</span>
+        <span class="stat-card-valor" id="stat-entrada-hoy">--:--</span>
+      </div>
+      <div class="stat-card-tecnico">
+        <span class="stat-card-label">Horas hoy</span>
+        <span class="stat-card-valor" id="stat-horas-hoy">--</span>
+      </div>
+      <div class="stat-card-tecnico">
+        <span class="stat-card-label">Horas semana</span>
+        <span class="stat-card-valor" id="stat-horas-semana">--</span>
+      </div>
+    </div>
+
+    <section class="seccion-historial">
+      <h2>Hoy</h2>
+      <ul id="lista-historial-hoy" class="lista-historial"></ul>
+    </section>
+
+    <section class="seccion-historial">
+      <h2>Esta semana</h2>
+      <div class="tabla-scroll">
+        <table class="tabla-semana">
+          <thead>
+            <tr>
+              <th>Dia</th>
+              <th>Entrada</th>
+              <th>Salida</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla-semana"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="seccion-cuenta">
+      <button type="button" id="btn-mostrar-cambiar-contrasena" class="enlace-cambiar-contrasena">Cambiar contrasena</button>
+      <form id="form-cambiar-contrasena" class="formulario-alta" hidden>
+        <label for="nueva-contrasena-tecnico">Nueva contrasena</label>
+        <input id="nueva-contrasena-tecnico" type="password" autocomplete="new-password" required minlength="8" />
+
+        <label for="confirmar-contrasena-tecnico">Confirmar contrasena</label>
+        <input id="confirmar-contrasena-tecnico" type="password" autocomplete="new-password" required minlength="8" />
+
+        <button type="submit" id="btn-guardar-contrasena-tecnico">Guardar contrasena</button>
+      </form>
+      <p id="mensaje-contrasena-tecnico" class="mensaje-confirmacion" hidden></p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script src="/js/supabase-cliente.js"></script>
+  <script src="/js/sesion.js"></script>
+  <script src="/js/registrar-sw.js"></script>
+  <script src="/js/util.js"></script>
+  <script src="/js/configuracion.js"></script>
+  <script src="/js/gps.js"></script>
+  <script src="/js/db-local.js"></script>
+  <script src="/js/registros.js"></script>
+  <script src="/tecnico/app.js"></script>
+</body>
+</html>

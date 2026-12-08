@@ -42,7 +42,10 @@
       <div class="perfil-kpi kpi-rojo"><span class="perfil-kpi-valor" id="kpi-faltas">-</span><span class="perfil-kpi-label">Faltas</span></div>
       <div class="perfil-kpi"><span class="perfil-kpi-valor" id="kpi-horas">-</span><span class="perfil-kpi-label">Horas</span></div>
     </section>
-    <p class="perfil-kpis-nota" id="kpis-nota"></p>
+    <div class="perfil-reporte-fila no-imprimir">
+      <button type="button" id="btn-reporte-individual" class="btn-reporte principal"><i class="ti ti-file-text" aria-hidden="true"></i> Reporte del mes</button>
+      <p class="perfil-kpis-nota" id="kpis-nota"></p>
+    </div>
 
     <div class="perfil-grid">
     <!-- Calendario del mes -->
@@ -73,8 +76,19 @@
     </section>
     </div>
 
+    <!-- Reporte individual del mes (se puede imprimir o descargar) -->
+    <section id="seccion-reporte-individual" hidden>
+      <div class="barra-reporte no-imprimir">
+        <button type="button" id="btn-ind-imprimir" class="btn-reporte"><i class="ti ti-printer" aria-hidden="true"></i> Imprimir</button>
+        <button type="button" id="btn-ind-pdf" class="btn-reporte principal"><i class="ti ti-file-type-pdf" aria-hidden="true"></i> PDF</button>
+        <button type="button" id="btn-ind-excel" class="btn-reporte"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i> Excel</button>
+        <button type="button" id="btn-ind-cerrar" class="btn-reporte btn-cerrar-reporte" aria-label="Cerrar reporte"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <article id="hoja-individual" class="hoja-reporte hoja-individual"></article>
+    </section>
+
     <!-- Opciones poco usadas, plegadas para no estorbar -->
-    <details class="opciones-perfil">
+    <details class="opciones-perfil no-imprimir">
       <summary><i class="ti ti-settings" aria-hidden="true"></i> Más opciones</summary>
       <div class="opciones-cuerpo">
         <div class="fila-sucursal-empleado">
@@ -112,6 +126,11 @@
   <script src="/js/util.js"></script>
   <script src="/js/configuracion.js"></script>
   <script src="/js/admin-datos.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="/vendor/jspdf.umd.min.js"></script>
+  <script src="/vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="/js/avisos.js"></script>
   <script src="/admin/tecnico.js"></script>
+  <script src="/admin/reporte-individual.js"></script>
 </body>
 </html>

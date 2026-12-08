@@ -148,6 +148,7 @@ async function cargarMes() {
 
   pintarCalendario();
   pintarDetalleDia();
+  if (typeof alCambiarMes === 'function') alCambiarMes();
 }
 
 function pintarCalendario() {

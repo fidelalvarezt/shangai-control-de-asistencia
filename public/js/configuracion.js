@@ -32,7 +32,7 @@ async function obtenerSucursales(forzarRecarga = false) {
   if (sucursalesCache.length && !forzarRecarga) return sucursalesCache;
   const { data, error } = await supabaseCliente
     .from('sucursales')
-    .select('id, nombre, direccion, lat, lng, radio_m, activa, telefono, hora_entrada, hora_salida, horas_jornada, usa_comida')
+    .select('id, nombre, direccion, lat, lng, radio_m:radio_gps_m, activa, telefono, hora_entrada, hora_salida, horas_jornada, usa_comida')
     .order('nombre');
   if (error) {
     console.error('Error al leer las sucursales:', error);

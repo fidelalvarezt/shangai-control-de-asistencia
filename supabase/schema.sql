@@ -247,6 +247,5 @@ create policy sucursales_encargado_update on sucursales for update
   using (es_encargado_de(id)) with check (es_encargado_de(id));
 alter table sucursales add column if not exists telefono text;
 -- Radio chico (Fidel: menor a 10 m). La app suma el margen de error del GPS (hasta 25 m).
-alter table sucursales drop constraint if exists sucursales_radio_m_check;
-alter table sucursales add constraint sucursales_radio_m_check check (radio_m between 3 and 5000);
-alter table sucursales alter column radio_m set default 9;
+-- Radio usado por la app (columna nueva sin el minimo de 20 m de radio_m, que queda obsoleta).
+alter table sucursales add column if not exists radio_gps_m integer not null default 9 check (radio_gps_m between 3 and 5000);

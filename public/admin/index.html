@@ -36,41 +36,16 @@
       </div>
     </div>
 
-    <section class="seccion-sucursales">
-      <div class="grid-sucursales" id="tarjetas-sucursales"></div>
-    </section>
+    <div class="dash-barra-fecha">
+      <input type="date" id="fecha-resumen-dia" aria-label="Fecha" />
+    </div>
 
-    <section class="inicio-panel panel-resumen-dia">
-      <div class="inicio-panel-head">
-        <div>
-          <h2 id="titulo-resumen">Entradas del dia</h2>
-          <p class="subtitulo-panel" id="subtitulo-hora-esperada"></p>
-        </div>
-        <input type="date" id="fecha-resumen-dia" />
-      </div>
-      <div class="panel-body">
-        <div class="stats-grid-resumen">
-          <div class="stat-card-tecnico acc-verde">
-            <span class="stat-card-label">A tiempo</span>
-            <span class="stat-card-valor" id="stat-a-tiempo">-</span>
-          </div>
-          <div class="stat-card-tecnico acc-rojo">
-            <span class="stat-card-label">Retardo</span>
-            <span class="stat-card-valor" id="stat-retardo">-</span>
-          </div>
-          <div class="stat-card-tecnico acc-gris">
-            <span class="stat-card-label">Faltan</span>
-            <span class="stat-card-valor" id="stat-sin-registrar-dia">-</span>
-          </div>
-        </div>
-        <div class="grid-tecnicos-dia" id="grid-tecnicos-dia"></div>
-      </div>
-    </section>
+    <div class="dash-grid" id="dashboard-sucursales"></div>
 
     <div class="inicio-main-grid">
       <section class="inicio-panel">
         <div class="inicio-panel-head">
-          <h2 id="titulo-lista">Empleados</h2>
+          <h2 id="titulo-lista">Todos los empleados</h2>
         </div>
         <div class="panel-body">
           <input

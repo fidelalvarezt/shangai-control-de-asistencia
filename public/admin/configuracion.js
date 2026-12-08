@@ -147,7 +147,7 @@ async function guardarSucursal(evento) {
     telefono: document.getElementById('suc-telefono').value.trim() || null,
     lat: coords.lat,
     lng: coords.lng,
-    radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 9,
+    radio_gps_m: parseInt(document.getElementById('suc-radio').value, 10) || 9,
     hora_entrada: document.getElementById('suc-entrada').value || null,
     hora_salida: document.getElementById('suc-salida').value || null,
     usa_comida: document.getElementById('suc-comida').checked,

@@ -34,7 +34,6 @@ async function iniciar() {
     cargarResumenDelDia();
   });
 
-  document.getElementById('tarjetas-sucursales').addEventListener('click', manejarClickSucursal);
 
   configEmpresa = await obtenerConfiguracionEmpresa();
   if (perfilAdmin.rol === 'encargado') {
@@ -77,7 +76,7 @@ async function cargarResumenDelDia() {
     const horario = horarioDe(tecnico);
     const esRetardo = !!(entrada && horario.hora_entrada
       && esEntradaConRetardo(entrada.ts_servidor, horario.hora_entrada));
-    return { tecnico, entrada, esRetardo };
+    return { tecnico, entrada, esRetardo, registros: registrosDelTecnico };
   });
 
   // Quien entro mas temprano va arriba; quien todavia no registra, hasta abajo.
@@ -89,11 +88,13 @@ async function cargarResumenDelDia() {
   });
 
   filasDelDia = filas;
-  pintarTarjetasSucursales();
-  pintarVistaFiltrada();
+  pintarDashboard();
+  filtrarYPintarTecnicos(document.getElementById('buscador-tecnicos').value);
 }
 
-// ---------- Sucursales (lo primero que se ve) ----------
+// ---------- Dashboard por sucursal ----------
+// Un bloque por sucursal: presentes de cuantos, a tiempo / retardo / faltan,
+// barra de asistencia y la lista de su gente con su estado de ahorita.
 
 function perteneceASeleccion(tecnico) {
   if (sucursalSeleccionada === null) return true;
@@ -101,131 +102,77 @@ function perteneceASeleccion(tecnico) {
   return tecnico.sucursal_id === sucursalSeleccionada;
 }
 
-function nombreSeleccion() {
-  if (sucursalSeleccionada === null) return '';
-  if (sucursalSeleccionada === 'ninguna') return 'Sin sucursal';
-  const s = sucursalesCache.find((x) => x.id === sucursalSeleccionada);
-  return s ? s.nombre : '';
+function estadoDeFila(fila) {
+  if (!fila.entrada) return { clave: 'falta', texto: 'Falta', detalle: '' };
+  const tipos = new Set(fila.registros.map((r) => r.tipo));
+  const hora = formatoHora(fila.entrada.ts_servidor);
+  if (tipos.has('salida')) return { clave: 'salio', texto: 'Salio', detalle: hora };
+  if (tipos.has('inicio_comida') && !tipos.has('fin_comida')) return { clave: 'comida', texto: 'En comida', detalle: hora };
+  return fila.esRetardo
+    ? { clave: 'retardo', texto: 'Retardo', detalle: hora }
+    : { clave: 'a-tiempo', texto: 'A tiempo', detalle: hora };
 }
 
-function pintarVistaFiltrada() {
-  const nombre = nombreSeleccion();
-  document.getElementById('titulo-resumen').textContent = nombre ? `Entradas del dia · ${nombre}` : 'Entradas del dia';
-  document.getElementById('titulo-lista').textContent = nombre ? `Empleados · ${nombre}` : 'Empleados';
-  pintarTarjetasResumen(filasDelDia.filter((f) => perteneceASeleccion(f.tecnico)));
-  filtrarYPintarTecnicos(document.getElementById('buscador-tecnicos').value);
+function bloqueSucursal(nombre, sucursal, filas) {
+  const presentes = filas.filter((f) => f.entrada).length;
+  const aTiempo = filas.filter((f) => f.entrada && !f.esRetardo).length;
+  const retardos = filas.filter((f) => f.entrada && f.esRetardo).length;
+  const faltan = filas.length - presentes;
+  const pct = filas.length ? Math.round((presentes / filas.length) * 100) : 0;
+  const horario = sucursal && sucursal.hora_entrada
+    ? `${formatoHoraTexto(sucursal.hora_entrada)} a ${sucursal.hora_salida ? formatoHoraTexto(sucursal.hora_salida) : '--'}${sucursal.usa_comida ? ' · con comida' : ''}`
+    : '';
+
+  const orden = { retardo: 0, falta: 1, comida: 2, 'a-tiempo': 3, salio: 4 };
+  const filasOrdenadas = filas
+    .map((f) => ({ f, e: estadoDeFila(f) }))
+    .sort((a, b) => orden[a.e.clave] - orden[b.e.clave] || a.f.tecnico.nombre.localeCompare(b.f.tecnico.nombre));
+
+  const personas = filasOrdenadas.length
+    ? filasOrdenadas.map(({ f, e }) => `
+        <a href="/admin/tecnico.html?id=${f.tecnico.id}" class="dash-persona">
+          <span class="dash-punto estado-${e.clave}"></span>
+          <span class="dash-persona-nombre">${escaparHtml(f.tecnico.nombre)}</span>
+          <span class="dash-persona-hora">${e.detalle}</span>
+          <span class="dash-persona-estado estado-${e.clave}">${e.texto}</span>
+        </a>`).join('')
+    : '<p class="dash-vacio">Sin empleados asignados. Asignalos desde Configuracion o desde la ficha de cada empleado.</p>';
+
+  return `
+    <section class="dash-sucursal${sucursal ? '' : ' dash-sin-sucursal'}">
+      <header class="dash-cabecera">
+        <div>
+          <h2>${escaparHtml(nombre)}</h2>
+          ${horario ? `<p>${horario}</p>` : ''}
+        </div>
+        <div class="dash-presentes"><strong>${presentes}</strong><span>/${filas.length}</span></div>
+      </header>
+      <div class="dash-barra"><span style="width:${pct}%"></span></div>
+      <div class="dash-kpis">
+        <div><strong class="txt-verde">${aTiempo}</strong><span>A tiempo</span></div>
+        <div><strong class="txt-rojo">${retardos}</strong><span>Retardo</span></div>
+        <div><strong class="txt-gris">${faltan}</strong><span>Faltan</span></div>
+      </div>
+      <div class="dash-personas">${personas}</div>
+    </section>`;
 }
 
-function pintarTarjetasSucursales() {
-  const contenedor = document.getElementById('tarjetas-sucursales');
+function pintarDashboard() {
+  const contenedor = document.getElementById('dashboard-sucursales');
   const sucursales = sucursalesCache.filter((s) => s.activa);
 
-  if (!sucursales.length) {
-    contenedor.innerHTML = `
-      <a href="/admin/configuracion.html" class="tarjeta-sucursal tarjeta-sucursal-vacia">
-        <strong>Agrega tus sucursales</strong>
-        <span>Ve a Configuracion para dar de alta cada sucursal y asignarle empleados.</span>
-      </a>`;
-    return;
+  const bloques = [];
+  for (const s of sucursales) {
+    bloques.push(bloqueSucursal(s.nombre, s, filasDelDia.filter((f) => f.tecnico.sucursal_id === s.id)));
   }
-
-  const grupos = sucursales.map((s) => ({ id: s.id, nombre: s.nombre }));
-  if (filasDelDia.some((f) => !f.tecnico.sucursal_id)) grupos.push({ id: 'ninguna', nombre: 'Sin sucursal' });
-
-  contenedor.innerHTML = grupos.map((g) => {
-    const filas = filasDelDia.filter((f) => (g.id === 'ninguna' ? !f.tecnico.sucursal_id : f.tecnico.sucursal_id === g.id));
-    const presentes = filas.filter((f) => f.entrada).length;
-    const retardos = filas.filter((f) => f.entrada && f.esRetardo).length;
-    const faltan = filas.length - presentes;
-    const activa = sucursalSeleccionada === g.id ? ' seleccionada' : '';
-    return `
-      <button type="button" class="tarjeta-sucursal${activa}${g.id === 'ninguna' ? ' sin-sucursal' : ''}" data-id="${g.id}">
-        <span class="tarjeta-sucursal-nombre">${escaparHtml(g.nombre)}</span>
-        <span class="tarjeta-sucursal-total"><strong>${presentes}</strong> de ${filas.length} presentes</span>
-        <span class="tarjeta-sucursal-detalle">
-          <span class="punto punto-rojo"></span>${retardos} retardo${retardos === 1 ? '' : 's'}
-          <span class="punto punto-gris"></span>${faltan} falta${faltan === 1 ? '' : 'n'}
-        </span>
-      </button>`;
-  }).join('');
-}
-
-function manejarClickSucursal(evento) {
-  const tarjeta = evento.target.closest('button.tarjeta-sucursal');
-  if (!tarjeta || perfilAdmin.rol === 'encargado') return;
-  const id = tarjeta.dataset.id;
-  sucursalSeleccionada = sucursalSeleccionada === id ? null : id;
-  pintarTarjetasSucursales();
-  pintarVistaFiltrada();
-}
-
-function pintarTarjetasResumen(filas) {
-  const contenedor = document.getElementById('grid-tecnicos-dia');
-  const subtitulo = document.getElementById('subtitulo-hora-esperada');
-
-  const aTiempo = filas.filter((f) => f.entrada && !f.esRetardo).length;
-  const conRetardo = filas.filter((f) => f.entrada && f.esRetardo).length;
-  const sinRegistrar = filas.filter((f) => !f.entrada).length;
-  document.getElementById('stat-a-tiempo').textContent = aTiempo;
-  document.getElementById('stat-retardo').textContent = conRetardo;
-  document.getElementById('stat-sin-registrar-dia').textContent = sinRegistrar;
-
-  const sucursalSel = sucursalesCache.find((s) => s.id === sucursalSeleccionada);
-  const horaRef = sucursalSel
-    ? horarioDe({ sucursal_id: sucursalSel.id }).hora_entrada
-    : (sucursalesCache.length ? null : configEmpresa && configEmpresa.hora_entrada);
-  subtitulo.textContent = horaRef ? `Entrada: ${formatoHoraTexto(horaRef)}` : '';
-
-  contenedor.innerHTML = '';
-
-  if (filas.length === 0) {
-    contenedor.innerHTML = '<p class="historial-vacio">No hay empleados activos aqui.</p>';
-    return;
+  const sinSucursal = filasDelDia.filter((f) => !f.tecnico.sucursal_id || !sucursales.some((s) => s.id === f.tecnico.sucursal_id));
+  if (perfilAdmin.rol !== 'encargado' && (sinSucursal.length || !sucursales.length)) {
+    bloques.push(bloqueSucursal(sucursales.length ? 'Sin sucursal' : 'Empleados', null, sinSucursal));
   }
-
-  for (const fila of filas) {
-    const estado = !fila.entrada ? 'sin-registrar' : fila.esRetardo ? 'retardo' : 'a-tiempo';
-    const estadoInfo = {
-      'a-tiempo': { texto: 'A tiempo', icono: 'ti-check' },
-      retardo: { texto: 'Retardo', icono: 'ti-alert-triangle' },
-      'sin-registrar': { texto: 'Sin registrar', icono: 'ti-clock-pause' },
-    }[estado];
-
-    const categoriaTexto = fila.tecnico.categoria
-      ? (ETIQUETAS_CATEGORIA[fila.tecnico.categoria] || fila.tecnico.categoria)
-      : '';
-
-    const horaHtml = fila.entrada
-      ? formatoHora(fila.entrada.ts_servidor)
-      : '--:--';
-
-    const ubicacionHtml = fila.entrada && fila.entrada.lat != null && fila.entrada.lng != null
-      ? `<a href="https://www.google.com/maps?q=${fila.entrada.lat},${fila.entrada.lng}" target="_blank" rel="noopener" class="tecnico-dia-ubicacion">
-           <i class="ti ti-map-pin" aria-hidden="true"></i>Ver ubicacion
-         </a>`
-      : '';
-
-    const tarjeta = document.createElement('div');
-    tarjeta.className = `tarjeta-tecnico-dia estado-${estado}`;
-    tarjeta.innerHTML = `
-      <a href="/admin/tecnico.html?id=${fila.tecnico.id}" class="tecnico-dia-cabecera">
-        <span class="tecnico-dia-avatar">${obtenerIniciales(fila.tecnico.nombre)}</span>
-        <div class="tecnico-dia-identidad">
-          <p class="tecnico-dia-nombre">${escaparHtml(fila.tecnico.nombre)}</p>
-          ${categoriaTexto ? `<span class="tecnico-dia-categoria">${categoriaTexto}</span>` : ''}
-        </div>
-      </a>
-      <div class="tecnico-dia-hora ${!fila.entrada ? 'tecnico-dia-hora-vacio' : ''}">${horaHtml}</div>
-      <div class="tecnico-dia-pie">
-        <span class="tecnico-dia-estado-pill">
-          <i class="ti ${estadoInfo.icono}" aria-hidden="true"></i>${estadoInfo.texto}
-        </span>
-        ${ubicacionHtml}
-      </div>
-    `;
-
-    contenedor.appendChild(tarjeta);
+  if (!sucursales.length && perfilAdmin.rol !== 'encargado') {
+    bloques.unshift(`<a href="/admin/configuracion.html" class="dash-aviso">Agrega tus sucursales en Configuracion para ver un tablero por sucursal.</a>`);
   }
+  contenedor.innerHTML = bloques.join('');
 }
 
 // ---------- Lista de tecnicos (con buscador) ----------

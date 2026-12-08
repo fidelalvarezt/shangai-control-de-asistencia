@@ -196,3 +196,12 @@ alter policy retardos_select_admin on notificaciones_retardo_enviadas using (es_
 alter policy sucursales_admin_insert on sucursales with check (es_admin());
 alter policy sucursales_admin_update on sucursales using (es_admin()) with check (es_admin());
 alter policy sucursales_admin_delete on sucursales using (es_admin());
+
+-- ===== Permisos de tablas =====
+-- Los proyectos nuevos de Supabase ya no dan permisos automaticos a las tablas
+-- creadas por SQL. Sin esto la app no puede leer ni el perfil al iniciar sesion.
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+grant select, insert, update, delete on perfiles, configuracion_empresa, sucursales, suscripciones_push to authenticated;
+grant select, insert on registros, ubicaciones_tiempo_real to authenticated;
+grant select on notificaciones_retardo_enviadas to authenticated;
+grant all on all tables in schema public to service_role;

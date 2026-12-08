@@ -1,14 +1,14 @@
 /* Estilos generales de Control de Asistencia.
-   Paleta y tipografia iguales a las del cotizador de AyC del sureste,
+   Paleta de Shangai Import (negro, rojo y amarillo),
    para que ambas apps se sientan de la misma familia.
    Prioridad: movil primero, botones grandes, alto contraste
    (la app se usa en la calle, muchas veces a pleno sol). */
 
 :root {
-  --azul: #211f5c;
-  --azul-oscuro: #17153f;
-  --naranja: #f5821f;
-  --naranja-oscuro: #d96c10;
+  --azul: #1c1c1c;
+  --azul-oscuro: #000000;
+  --naranja: #d7191f;
+  --naranja-oscuro: #a81217;
   --verde: #1a8f4c;
   --verde-oscuro: #136b39;
   --rojo: #b3261e;

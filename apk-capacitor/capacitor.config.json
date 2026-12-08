@@ -1,9 +1,9 @@
 {
-  "appId": "com.aycdelsureste.controlasistencia",
+  "appId": "com.shangaiimport.controlasistencia",
   "appName": "Control de Asistencia",
   "webDir": "www",
   "server": {
-    "url": "https://control-tecnico-production.up.railway.app",
+    "url": "https://control-asistencia-shangai-production.up.railway.app",
     "cleartext": false
   }
 }

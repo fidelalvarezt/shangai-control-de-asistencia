@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Asistencia</string>
     <string name="title_activity_main">Asistencia</string>
-    <string name="package_name">com.aycdelsureste.controlasistencia</string>
-    <string name="custom_url_scheme">com.aycdelsureste.controlasistencia</string>
+    <string name="package_name">com.shangaiimport.controlasistencia</string>
+    <string name="custom_url_scheme">com.shangaiimport.controlasistencia</string>
 </resources>

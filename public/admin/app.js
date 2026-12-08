@@ -109,47 +109,65 @@ function estadoDeFila(fila) {
     : { clave: 'a-tiempo', texto: 'A tiempo', detalle: hora };
 }
 
-function bloqueSucursal(nombre, sucursal, filas) {
+// Colores de acento por sucursal (dentro de la paleta del logo).
+const ACENTOS_SUCURSAL = ['rojo', 'amarillo', 'negro', 'naranja'];
+
+function bloqueSucursal(nombre, sucursal, filas, indice = 0) {
   const presentes = filas.filter((f) => f.entrada).length;
   const aTiempo = filas.filter((f) => f.entrada && !f.esRetardo).length;
   const retardos = filas.filter((f) => f.entrada && f.esRetardo).length;
   const faltan = filas.length - presentes;
   const pct = filas.length ? Math.round((presentes / filas.length) * 100) : 0;
   const horario = sucursal && sucursal.hora_entrada
-    ? `${formatoHoraTexto(sucursal.hora_entrada)} a ${sucursal.hora_salida ? formatoHoraTexto(sucursal.hora_salida) : '--'}${sucursal.usa_comida ? ' · con comida' : ''}`
+    ? `${formatoHoraTexto(sucursal.hora_entrada)} – ${sucursal.hora_salida ? formatoHoraTexto(sucursal.hora_salida) : '--'}`
     : '';
+  const acento = sucursal ? ACENTOS_SUCURSAL[indice % ACENTOS_SUCURSAL.length] : 'gris';
 
   const orden = { retardo: 0, falta: 1, comida: 2, 'a-tiempo': 3, salio: 4 };
   const filasOrdenadas = filas
     .map((f) => ({ f, e: estadoDeFila(f) }))
     .sort((a, b) => orden[a.e.clave] - orden[b.e.clave] || a.f.tecnico.nombre.localeCompare(b.f.tecnico.nombre));
 
+  const iconos = { 'a-tiempo': '✓', retardo: '⏰', falta: '✕', comida: '🍽', salio: '👋' };
   const personas = filasOrdenadas.length
-    ? filasOrdenadas.map(({ f, e }) => `
-        <a href="/admin/tecnico.html?id=${f.tecnico.id}" class="dash-persona">
-          <span class="dash-punto estado-${e.clave}"></span>
-          <span class="dash-persona-nombre">${escaparHtml(f.tecnico.nombre)}</span>
-          <span class="dash-persona-hora">${e.detalle}</span>
-          <span class="dash-persona-estado estado-${e.clave}">${e.texto}</span>
+    ? filasOrdenadas.map(({ f, e }, i) => `
+        <a href="/admin/tecnico.html?id=${f.tecnico.id}" class="d2-persona" style="--i:${i}">
+          <span class="d2-avatar estado-${e.clave}">${escaparHtml(obtenerIniciales(f.tecnico.nombre))}</span>
+          <span class="d2-persona-texto">
+            <strong>${escaparHtml(f.tecnico.nombre)}</strong>
+            <small>${e.detalle ? 'Entró ' + e.detalle : 'Sin checar hoy'}</small>
+          </span>
+          <span class="d2-chip estado-${e.clave}"><i aria-hidden="true">${iconos[e.clave]}</i>${e.texto === 'Salio' ? 'Salió' : e.texto}</span>
         </a>`).join('')
-    : '<p class="dash-vacio">Sin empleados asignados. Asignalos desde Configuracion o desde la ficha de cada empleado.</p>';
+    : '<p class="dash-vacio">Sin empleados asignados. Asígnalos desde Configuración o desde la ficha de cada empleado.</p>';
+
+  // Anillo de asistencia (SVG): circunferencia de r=34 ≈ 213.6
+  const circ = 2 * Math.PI * 34;
+  const anillo = `
+    <svg class="d2-anillo" viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="34" class="d2-anillo-fondo"/>
+      <circle cx="40" cy="40" r="34" class="d2-anillo-valor" style="--lleno:${(circ * (1 - pct / 100)).toFixed(1)};stroke-dasharray:${circ.toFixed(1)}"/>
+    </svg>`;
 
   return `
-    <section class="dash-sucursal${sucursal ? '' : ' dash-sin-sucursal'}">
-      <header class="dash-cabecera">
-        <div>
+    <section class="d2-sucursal acento-${acento}" style="--i:${indice}">
+      <header class="d2-cabecera">
+        <div class="d2-titulo">
+          <span class="d2-etiqueta">${sucursal ? 'Sucursal' : 'Equipo'}</span>
           <h2>${escaparHtml(nombre)}</h2>
-          ${horario ? `<p>${horario}</p>` : ''}
+          ${horario ? `<p><span class="d2-nowrap">🕘 ${horario}</span>${sucursal.usa_comida ? ` <span class="d2-nowrap">· 🍽 ${sucursal.minutos_comida || 60} min</span>` : ''}</p>` : ''}
         </div>
-        <div class="dash-presentes"><strong>${presentes}</strong><span>/${filas.length}</span></div>
+        <div class="d2-anillo-caja" title="${pct}% presentes">
+          ${anillo}
+          <div class="d2-anillo-texto"><strong>${presentes}</strong><span>de ${filas.length}</span></div>
+        </div>
       </header>
-      <div class="dash-barra"><span style="width:${pct}%"></span></div>
-      <div class="dash-kpis">
-        <div><strong class="txt-verde">${aTiempo}</strong><span>A tiempo</span></div>
-        <div><strong class="txt-rojo">${retardos}</strong><span>Retardo</span></div>
-        <div><strong class="txt-gris">${faltan}</strong><span>Faltan</span></div>
+      <div class="d2-kpis">
+        <div class="d2-kpi verde"><strong>${aTiempo}</strong><span>A tiempo</span></div>
+        <div class="d2-kpi amarillo"><strong>${retardos}</strong><span>Retardos</span></div>
+        <div class="d2-kpi gris"><strong>${faltan}</strong><span>Faltan</span></div>
       </div>
-      <div class="dash-personas">${personas}</div>
+      <div class="d2-personas">${personas}</div>
     </section>`;
 }
 
@@ -158,12 +176,12 @@ function pintarDashboard() {
   const sucursales = sucursalesCache.filter((s) => s.activa);
 
   const bloques = [];
-  for (const s of sucursales) {
-    bloques.push(bloqueSucursal(s.nombre, s, filasDelDia.filter((f) => f.tecnico.sucursal_id === s.id)));
-  }
+  sucursales.forEach((s, i) => {
+    bloques.push(bloqueSucursal(s.nombre, s, filasDelDia.filter((f) => f.tecnico.sucursal_id === s.id), i));
+  });
   const sinSucursal = filasDelDia.filter((f) => !f.tecnico.sucursal_id || !sucursales.some((s) => s.id === f.tecnico.sucursal_id));
   if (perfilAdmin.rol !== 'encargado' && (sinSucursal.length || !sucursales.length)) {
-    bloques.push(bloqueSucursal(sucursales.length ? 'Sin sucursal' : 'Empleados', null, sinSucursal));
+    bloques.push(bloqueSucursal(sucursales.length ? 'Sin sucursal' : 'Empleados', null, sinSucursal, sucursales.length));
   }
   if (!sucursales.length && perfilAdmin.rol !== 'encargado') {
     bloques.unshift(`<a href="/admin/configuracion.html" class="dash-aviso">Agrega tus sucursales en Configuracion para ver un tablero por sucursal.</a>`);

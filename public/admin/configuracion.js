@@ -1,7 +1,6 @@
 // Configuracion general de la empresa: horario laboral (aplicable a todo el
 // personal, una sola fila en "configuracion_empresa") y alta de tecnicos.
-// La ubicacion de la empresa ya no es un dato editable aqui: es fija en el
-// codigo (ver UBICACION_EMPRESA en /js/configuracion.js), porque nunca cambia.
+// Tambien administra las sucursales (tabla "sucursales").
 
 async function iniciar() {
   const perfilAdmin = await requerirSesion(['admin', 'supervisor']);
@@ -11,8 +10,16 @@ async function iniciar() {
   document.getElementById('form-horario').addEventListener('submit', guardarHorario);
   document.getElementById('form-nuevo-tecnico').addEventListener('submit', manejarAltaTecnico);
 
-  pintarEnlaceUbicacion();
+  document.getElementById('form-sucursal').addEventListener('submit', guardarSucursal);
+  document.getElementById('btn-mi-ubicacion').addEventListener('click', usarMiUbicacion);
+  document.getElementById('btn-cancelar-sucursal').addEventListener('click', limpiarFormularioSucursal);
+  document.getElementById('lista-sucursales').addEventListener('click', manejarClickSucursal);
+
+  esAdmin = perfilAdmin.rol === 'admin';
+  if (!esAdmin) document.getElementById('form-sucursal').hidden = true;
+
   await cargarConfiguracion();
+  pintarSucursales();
 }
 
 async function cargarConfiguracion() {
@@ -23,10 +30,159 @@ async function cargarConfiguracion() {
   document.getElementById('cfg-horas-jornada').value = config.horas_jornada || 8;
 }
 
-function pintarEnlaceUbicacion() {
-  const parrafo = document.getElementById('enlace-ubicacion-actual');
-  const url = `https://www.google.com/maps?q=${UBICACION_EMPRESA.lat},${UBICACION_EMPRESA.lng}`;
-  parrafo.innerHTML = `Ubicacion registrada: <a href="${url}" target="_blank" rel="noopener" class="enlace-tecnico">${UBICACION_EMPRESA.nombre}</a>`;
+// ---------- Sucursales ----------
+
+let esAdmin = false;
+
+function pintarSucursales() {
+  const lista = document.getElementById('lista-sucursales');
+  const sucursales = sucursalesCache;
+  document.getElementById('contador-sucursales').textContent =
+    sucursales.length === 1 ? '1 sucursal' : `${sucursales.length} sucursales`;
+
+  if (!sucursales.length) {
+    lista.innerHTML = '<li class="sucursal-vacia">Todavia no hay sucursales. Agrega la primera abajo.</li>';
+    return;
+  }
+
+  lista.innerHTML = sucursales.map((s) => {
+    const mapa = `https://www.google.com/maps?q=${s.lat},${s.lng}`;
+    const acciones = esAdmin ? `
+        <div class="sucursal-acciones">
+          <button type="button" class="btn-icono" data-accion="editar" data-id="${s.id}" title="Editar"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+          <button type="button" class="btn-icono peligro" data-accion="borrar" data-id="${s.id}" title="Borrar"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        </div>` : '';
+    return `
+      <li class="sucursal-item">
+        <span class="sucursal-icono"><i class="ti ti-building-store" aria-hidden="true"></i></span>
+        <div class="sucursal-datos">
+          <strong>${escaparHtml(s.nombre)}</strong>
+          ${s.direccion ? `<span>${escaparHtml(s.direccion)}</span>` : ''}
+          <a href="${mapa}" target="_blank" rel="noopener" class="enlace-ubicacion">
+            <i class="ti ti-map-pin" aria-hidden="true"></i>Ver en mapa · radio ${s.radio_m} m
+          </a>
+        </div>${acciones}
+      </li>`;
+  }).join('');
+}
+
+// Acepta "lat, lng" o un link de Google Maps con @lat,lng, q=lat,lng o !3dlat!4dlng.
+function leerCoordenadas(texto) {
+  const t = decodeURIComponent(String(texto || '').trim());
+  const patrones = [
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|query|ll)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/,
+    /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,
+  ];
+  for (const patron of patrones) {
+    const m = t.match(patron);
+    if (m) {
+      const lat = parseFloat(m[1]);
+      const lng = parseFloat(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
+}
+
+function usarMiUbicacion() {
+  if (!navigator.geolocation) {
+    mostrarMensaje('mensaje-sucursal', 'Este dispositivo no permite leer la ubicacion.', true);
+    return;
+  }
+  const boton = document.getElementById('btn-mi-ubicacion');
+  boton.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      document.getElementById('suc-coordenadas').value =
+        `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+      boton.disabled = false;
+    },
+    () => {
+      mostrarMensaje('mensaje-sucursal', 'No se pudo obtener tu ubicacion. Revisa el permiso de GPS.', true);
+      boton.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+}
+
+async function guardarSucursal(evento) {
+  evento.preventDefault();
+  const id = document.getElementById('suc-id').value;
+  const coords = leerCoordenadas(document.getElementById('suc-coordenadas').value);
+  if (!coords) {
+    mostrarMensaje('mensaje-sucursal',
+      'No reconozco esa ubicacion. Usa el formato 21.1619, -86.8515 o un link completo de Google Maps (los links cortos maps.app.goo.gl no traen coordenadas).', true);
+    return;
+  }
+  const fila = {
+    nombre: document.getElementById('suc-nombre').value.trim(),
+    direccion: document.getElementById('suc-direccion').value.trim() || null,
+    lat: coords.lat,
+    lng: coords.lng,
+    radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 150,
+  };
+
+  const consulta = id
+    ? supabaseCliente.from('sucursales').update(fila).eq('id', id)
+    : supabaseCliente.from('sucursales').insert(fila);
+  const { error } = await consulta;
+
+  if (error) {
+    mostrarMensaje('mensaje-sucursal', 'No se pudo guardar: ' + error.message, true);
+    return;
+  }
+  mostrarMensaje('mensaje-sucursal', id ? 'Sucursal actualizada.' : 'Sucursal agregada.', false);
+  limpiarFormularioSucursal();
+  await obtenerSucursales(true);
+  pintarSucursales();
+}
+
+function limpiarFormularioSucursal() {
+  document.getElementById('form-sucursal').reset();
+  document.getElementById('suc-id').value = '';
+  document.getElementById('suc-radio').value = 150;
+  document.getElementById('btn-guardar-sucursal').textContent = 'Agregar sucursal';
+  document.getElementById('btn-cancelar-sucursal').hidden = true;
+}
+
+async function manejarClickSucursal(evento) {
+  const boton = evento.target.closest('button[data-accion]');
+  if (!boton) return;
+  const sucursal = sucursalesCache.find((s) => s.id === boton.dataset.id);
+  if (!sucursal) return;
+
+  if (boton.dataset.accion === 'editar') {
+    document.getElementById('suc-id').value = sucursal.id;
+    document.getElementById('suc-nombre').value = sucursal.nombre;
+    document.getElementById('suc-direccion').value = sucursal.direccion || '';
+    document.getElementById('suc-coordenadas').value = `${sucursal.lat}, ${sucursal.lng}`;
+    document.getElementById('suc-radio').value = sucursal.radio_m;
+    document.getElementById('btn-guardar-sucursal').textContent = 'Guardar cambios';
+    document.getElementById('btn-cancelar-sucursal').hidden = false;
+    document.getElementById('suc-nombre').focus();
+    return;
+  }
+
+  if (boton.dataset.accion === 'borrar') {
+    // Confirmacion en dos toques, sin dialogos del navegador.
+    if (boton.dataset.confirmar !== '1') {
+      boton.dataset.confirmar = '1';
+      boton.classList.add('confirmar');
+      boton.title = 'Toca otra vez para borrar';
+      setTimeout(() => { boton.dataset.confirmar = ''; boton.classList.remove('confirmar'); }, 4000);
+      return;
+    }
+    const { error } = await supabaseCliente.from('sucursales').delete().eq('id', sucursal.id);
+    if (error) {
+      mostrarMensaje('mensaje-sucursal', 'No se pudo borrar: ' + error.message, true);
+      return;
+    }
+    mostrarMensaje('mensaje-sucursal', `Se borro ${sucursal.nombre}.`, false);
+    await obtenerSucursales(true);
+    pintarSucursales();
+  }
 }
 
 async function guardarHorario(evento) {

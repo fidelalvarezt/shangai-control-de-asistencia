@@ -154,9 +154,11 @@ async function generarReporte(evento) {
           Fecha: formatoFechaExcel(fechaFila),
           Entrada: formatoHora(resumenDia.entrada && resumenDia.entrada.ts_servidor),
           Retardo: esRetardo ? 'Si' : '',
+          'Sucursal entrada': nombreSucursal(resumenDia.entrada),
           'Inicio comida': comidaOmitida ? 'Omitida' : formatoHora(resumenDia.inicioComida && resumenDia.inicioComida.ts_servidor),
           'Fin comida': comidaOmitida ? '' : formatoHora(resumenDia.finComida && resumenDia.finComida.ts_servidor),
           Salida: formatoHora(resumenDia.salida && resumenDia.salida.ts_servidor),
+          'Sucursal salida': nombreSucursal(resumenDia.salida),
           'Horas trabajadas': resumenDia.horasTrabajadas != null ? Number(resumenDia.horasTrabajadas.toFixed(2)) : '',
           'Horas extra': resumenDia.horasExtra > 0 ? Number(resumenDia.horasExtra.toFixed(2)) : '',
         });
@@ -210,3 +212,9 @@ function mostrarMensajeReporte(texto, esError) {
 }
 
 iniciar();
+
+function nombreSucursal(registro) {
+  if (!registro || registro.lat == null) return '';
+  const sucursal = sucursalDelRegistro(registro.lat, registro.lng);
+  return sucursal ? sucursal.nombre : 'Fuera de sucursal';
+}

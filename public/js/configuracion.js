@@ -5,6 +5,7 @@
 let configuracionEmpresaCache = null;
 
 async function obtenerConfiguracionEmpresa(forzarRecarga = false) {
+  await obtenerSucursales(forzarRecarga);
   if (configuracionEmpresaCache && !forzarRecarga) return configuracionEmpresaCache;
 
   const { data, error } = await supabaseCliente
@@ -22,16 +23,24 @@ async function obtenerConfiguracionEmpresa(forzarRecarga = false) {
   return data;
 }
 
-// Ubicacion fisica de la empresa: nunca ha cambiado en 13 años, asi que se deja
-// fija en el codigo en vez de ser un dato editable desde el panel. Se usa para
-// marcar automaticamente los registros hechos cerca de aqui como "desde la empresa".
-const UBICACION_EMPRESA = {
-  nombre: 'Alarmas y Camaras Del Sureste',
-  lat: 20.9958646,
-  lng: -89.571365,
-};
+// Sucursales de la empresa: las da de alta el administrador en Configuracion
+// (tabla "sucursales"). Se usan para marcar automaticamente cada registro con la
+// sucursal desde la que se hizo, si el GPS cae dentro del radio de alguna.
+let sucursalesCache = [];
 
-const RADIO_EMPRESA_METROS = 150;
+async function obtenerSucursales(forzarRecarga = false) {
+  if (sucursalesCache.length && !forzarRecarga) return sucursalesCache;
+  const { data, error } = await supabaseCliente
+    .from('sucursales')
+    .select('id, nombre, direccion, lat, lng, radio_m, activa')
+    .order('nombre');
+  if (error) {
+    console.error('Error al leer las sucursales:', error);
+    return sucursalesCache;
+  }
+  sucursalesCache = data || [];
+  return sucursalesCache;
+}
 
 // Distancia en metros entre dos coordenadas (formula de Haversine).
 function distanciaEnMetros(lat1, lng1, lat2, lng2) {
@@ -44,11 +53,27 @@ function distanciaEnMetros(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// Un registro se considera "desde la empresa" cuando su GPS cae dentro del radio
-// fijado alrededor de la ubicacion de la empresa.
-function esDesdeLaEmpresa(lat, lng) {
-  if (lat == null || lng == null) return false;
-  return distanciaEnMetros(lat, lng, UBICACION_EMPRESA.lat, UBICACION_EMPRESA.lng) <= RADIO_EMPRESA_METROS;
+// Devuelve la sucursal activa mas cercana cuyo radio contiene el punto, o null.
+function sucursalDelRegistro(lat, lng) {
+  if (lat == null || lng == null) return null;
+  let mejor = null;
+  let mejorDistancia = Infinity;
+  for (const sucursal of sucursalesCache) {
+    if (!sucursal.activa) continue;
+    const d = distanciaEnMetros(lat, lng, sucursal.lat, sucursal.lng);
+    if (d <= sucursal.radio_m && d < mejorDistancia) {
+      mejor = sucursal;
+      mejorDistancia = d;
+    }
+  }
+  return mejor;
+}
+
+// Escapa texto escrito por usuarios antes de meterlo en HTML.
+function escaparHtml(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
 }
 
 // Etiquetas legibles para la categoria de cada persona del personal.

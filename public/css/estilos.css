@@ -12,11 +12,14 @@
   --verde: #1a8f4c;
   --verde-oscuro: #136b39;
   --rojo: #b3261e;
-  --gris-fondo: #f5f6fb;
-  --gris-texto: #17171a;
-  --gris-tenue: #6b6d84;
-  --borde: #e2e3ef;
+  --gris-fondo: #f6f6f4;
+  --gris-texto: #161616;
+  --gris-tenue: #6b6b6b;
+  --borde: #e6e4df;
   --blanco: #ffffff;
+  --amarillo: #ffc20e;
+  --amarillo-suave: #fff6d6;
+  --rojo-suave: #fdecec;
 }
 
 * {
@@ -71,7 +74,7 @@ input {
   padding: 32px 24px;
   width: 100%;
   text-align: center;
-  box-shadow: 0 20px 60px -20px rgba(10, 9, 40, 0.55);
+  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.6);
 }
 
 .tarjeta-login h1 {
@@ -162,7 +165,7 @@ input {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 4px solid var(--naranja);
+  border-bottom: 4px solid var(--amarillo);
 }
 
 .encabezado-tecnico .saludo {
@@ -343,7 +346,7 @@ input {
 }
 
 .boton-inicio-comida {
-  background: #d97706;
+  background: #e0a100;
 }
 .boton-inicio-comida:active {
   background: #b45309;
@@ -467,8 +470,8 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  background: #e8f0fe;
-  color: var(--azul);
+  background: var(--amarillo-suave);
+  color: #6b4e00;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -589,10 +592,13 @@ input {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 4px solid var(--naranja);
+  border-bottom: 4px solid var(--amarillo);
 }
 
 .encabezado-admin h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-family: "Manrope", "Segoe UI", Arial, sans-serif;
   font-size: 18px;
   font-weight: 800;
@@ -620,7 +626,7 @@ input {
 }
 
 .badge-categoria {
-  background: #eef2ff;
+  background: var(--amarillo-suave);
   color: var(--azul);
 }
 
@@ -1196,4 +1202,169 @@ input {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* ---------- Identidad Shangai Import ---------- */
+
+.encabezado-admin h1::before,
+.encabezado-tecnico .saludo::before {
+  content: "";
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: url("/icons/icon-192.png") center / 128% no-repeat;
+}
+
+.encabezado-tecnico .saludo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.encabezado-admin,
+.encabezado-tecnico {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.pantalla-login {
+  background-color: #0a0808;
+}
+
+/* ---------- Sucursales (Configuracion) ---------- */
+
+.panel-ancho {
+  grid-column: 1 / -1;
+}
+
+.pill-contador {
+  background: var(--amarillo-suave);
+  color: #6b4e00;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.texto-ayuda {
+  color: var(--gris-tenue);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.lista-sucursales {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.sucursal-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--naranja);
+  border-radius: 12px;
+  background: var(--blanco);
+}
+
+.sucursal-icono {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--rojo-suave);
+  color: var(--naranja);
+  font-size: 20px;
+}
+
+.sucursal-datos {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.sucursal-datos span {
+  color: var(--gris-tenue);
+}
+
+.sucursal-vacia {
+  padding: 18px;
+  text-align: center;
+  color: var(--gris-tenue);
+  border: 1.5px dashed var(--borde);
+  border-radius: 12px;
+}
+
+.sucursal-acciones {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-icono {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--blanco);
+  color: var(--gris-texto);
+  font-size: 18px;
+}
+
+.btn-icono.peligro {
+  color: var(--rojo);
+}
+
+.btn-icono.confirmar {
+  background: var(--rojo);
+  border-color: var(--rojo);
+  color: var(--blanco);
+}
+
+.fila-coordenadas {
+  display: flex;
+  gap: 8px;
+}
+
+.fila-coordenadas input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fila-botones {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.formulario-alta .btn-secundario,
+.btn-secundario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--blanco);
+  color: var(--gris-texto);
+  border: 1.5px solid var(--gris-texto);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fila-coordenadas .btn-secundario {
+  margin-top: 0;
+}
+
+[hidden] {
+  display: none !important;
 }

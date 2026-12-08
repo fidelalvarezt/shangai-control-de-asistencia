@@ -52,17 +52,43 @@
         </div>
       </section>
 
-      <section class="inicio-panel">
+      <section class="inicio-panel panel-ancho">
         <div class="inicio-panel-head">
-          <h2>Ubicacion de la empresa</h2>
+          <h2>Sucursales</h2>
+          <span id="contador-sucursales" class="pill-contador"></span>
         </div>
         <div class="panel-body">
-          <p class="aviso-temporal">
-            Esta ubicacion no cambia (es la misma desde hace 13 años), asi que no es un dato
-            editable aqui. Se usa para marcar automaticamente en los registros de cada tecnico
-            cuando su entrada o salida fue hecha desde la empresa.
+          <p class="texto-ayuda">
+            Cada entrada o salida hecha dentro del radio de una sucursal se marca con su nombre.
           </p>
-          <p id="enlace-ubicacion-actual"></p>
+          <ul id="lista-sucursales" class="lista-sucursales"></ul>
+
+          <form id="form-sucursal" class="formulario-alta">
+            <input type="hidden" id="suc-id" />
+            <label for="suc-nombre">Nombre de la sucursal</label>
+            <input id="suc-nombre" type="text" maxlength="80" placeholder="Ej. Sucursal Centro" required />
+
+            <label for="suc-direccion">Direccion (opcional)</label>
+            <input id="suc-direccion" type="text" maxlength="200" />
+
+            <label for="suc-coordenadas">Ubicacion</label>
+            <div class="fila-coordenadas">
+              <input id="suc-coordenadas" type="text" placeholder="Pega un link de Google Maps o 21.1619, -86.8515" required />
+              <button type="button" id="btn-mi-ubicacion" class="btn-secundario" title="Usar mi ubicacion actual">
+                <i class="ti ti-current-location" aria-hidden="true"></i><span>Estoy aqui</span>
+              </button>
+            </div>
+            <p class="texto-ayuda">En Google Maps: mantén presionado el punto, copia las coordenadas y pégalas aqui.</p>
+
+            <label for="suc-radio">Radio en metros</label>
+            <input id="suc-radio" type="number" min="20" max="5000" step="10" value="150" required />
+
+            <div class="fila-botones">
+              <button type="submit" id="btn-guardar-sucursal">Agregar sucursal</button>
+              <button type="button" id="btn-cancelar-sucursal" class="btn-secundario" hidden>Cancelar</button>
+            </div>
+          </form>
+          <p id="mensaje-sucursal" class="mensaje-confirmacion" hidden></p>
         </div>
       </section>
 

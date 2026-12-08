@@ -94,7 +94,7 @@ function horarioDe(persona) {
     hora_entrada: general.hora_entrada,
     hora_salida: general.hora_salida,
     horas_jornada: general.horas_jornada || 8,
-    usa_comida: persona ? persona.categoria === 'tecnicos' : false,
+    usa_comida: persona ? ['colaboradores', 'tecnicos'].includes(persona.categoria) : false,
     sucursal: null,
   };
 }
@@ -108,6 +108,8 @@ function escaparHtml(texto) {
 
 // Etiquetas legibles para la categoria de cada persona del personal.
 const ETIQUETAS_CATEGORIA = {
+  administracion: 'Administración',
+  colaboradores: 'Colaboradores generales',
   oficina: 'Oficina',
   ingenieria: 'Ingenieria',
   tecnicos: 'Tecnicos',

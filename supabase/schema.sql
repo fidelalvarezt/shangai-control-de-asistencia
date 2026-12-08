@@ -249,3 +249,7 @@ alter table sucursales add column if not exists telefono text;
 -- Radio chico (Fidel: menor a 10 m). La app suma el margen de error del GPS (hasta 25 m).
 -- Radio usado por la app (columna nueva sin el minimo de 20 m de radio_m, que queda obsoleta).
 alter table sucursales add column if not exists radio_gps_m integer not null default 9 check (radio_gps_m between 3 and 5000);
+
+-- Categorias de Shangai: solo Administracion y Colaboradores generales.
+alter type categoria_empleado add value if not exists 'administracion';
+alter type categoria_empleado add value if not exists 'colaboradores';

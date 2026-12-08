@@ -134,7 +134,7 @@ app.post('/api/tecnicos', async (req, res) => {
   if (contrasena.length < 8) {
     return res.status(400).json({ error: 'La contrasena debe tener al menos 8 caracteres.' });
   }
-  const categoriasValidas = ['oficina', 'ingenieria', 'tecnicos'];
+  const categoriasValidas = ['administracion', 'colaboradores'];
   if (categoria && !categoriasValidas.includes(categoria)) {
     return res.status(400).json({ error: 'Categoria invalida.' });
   }

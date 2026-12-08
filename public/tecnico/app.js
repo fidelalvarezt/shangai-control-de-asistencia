@@ -41,8 +41,6 @@ async function iniciar() {
   window.addEventListener('online', intentarSincronizar);
   window.addEventListener('offline', actualizarIndicadorConexion);
   setInterval(intentarSincronizar, 20000);
-  // La oficina puede pedir la ubicacion: se revisa cada 20 s mientras la app esta abierta.
-  setInterval(revisarSolicitudUbicacion, 20000);
 
   await cargarEstadoDelDia();
   await cargarResumenSemana();
@@ -50,7 +48,6 @@ async function iniciar() {
   iniciarEscuchaSolicitudUbicacion();
   iniciarEscuchaVisibilidad();
   iniciarCambioContrasena();
-  revisarSolicitudUbicacion();
   const yaEntro = registrosHoy.some((r) => r.tipo === 'entrada');
   prepararAvisos(perfil, configEmpresa, yaEntro);
 }

@@ -26,7 +26,6 @@ async function iniciar() {
   document.getElementById('cal-anterior').addEventListener('click', () => moverMes(-1));
   document.getElementById('cal-siguiente').addEventListener('click', () => moverMes(1));
 
-  document.getElementById('btn-solicitar-ubicacion').addEventListener('click', solicitarUbicacionAhora);
   document.getElementById('btn-alternar-activo').addEventListener('click', alternarActivo);
   document.getElementById('btn-eliminar-tecnico').addEventListener('click', eliminarTecnico);
   document.getElementById('form-correccion').addEventListener('submit', agregarRegistroCorreccion);
@@ -35,8 +34,6 @@ async function iniciar() {
   await cargarInfoTecnico();
   if (tecnicoInfo) configEmpresa = horarioDe(tecnicoInfo);
   await cargarMes();
-  await cargarUbicacionActual();
-  setInterval(cargarUbicacionActual, 30 * 1000);
 }
 
 async function cargarInfoTecnico() {
@@ -76,95 +73,6 @@ async function cambiarSucursalEmpleado(evento) {
   const { error } = await supabaseCliente.from('perfiles').update({ sucursal_id: valor }).eq('id', tecnicoId);
   aviso.textContent = error ? 'No se pudo guardar: ' + error.message : 'Guardado';
   setTimeout(() => { aviso.textContent = ''; }, 3000);
-}
-
-// ---------- Ubicacion en este momento (se actualiza sola cada 30 segundos) ----------
-
-async function cargarUbicacionActual() {
-  const { inicio, fin } = rangoHoy();
-  const registrosHoyTecnico = await obtenerRegistrosEnRango([tecnicoId], inicio, fin);
-  const accion = siguienteAccion(registrosHoyTecnico, configEmpresa && configEmpresa.usa_comida);
-  const enJornadaActiva = accion !== 'entrada' && accion !== null;
-
-  const indicador = document.getElementById('indicador-jornada');
-  indicador.textContent = enJornadaActiva ? 'En jornada' : 'Sin jornada activa';
-  indicador.className = enJornadaActiva ? 'badge badge-activo' : 'badge badge-inactivo';
-
-  const ultimaUbicacion = await obtenerUltimaUbicacion(tecnicoId);
-  const panel = document.getElementById('panel-ubicacion-actual');
-
-  if (!ultimaUbicacion) {
-    panel.innerHTML = `<p class="historial-vacio">${enJornadaActiva ? 'Esperando su primera ubicacion del dia (puede tardar unos minutos)...' : 'No esta en jornada activa. Aun no hay ubicacion registrada hoy.'}</p>`;
-    return;
-  }
-
-  const minutos = Math.max(0, Math.round((Date.now() - new Date(ultimaUbicacion.ts_servidor).getTime()) / 60000));
-  const haceTexto = minutos === 0 ? 'hace un momento' : `hace ${minutos} min`;
-  const url = `https://www.google.com/maps?q=${ultimaUbicacion.lat},${ultimaUbicacion.lng}`;
-  const precisionTexto = ultimaUbicacion.precision_m != null ? ` (±${Math.round(ultimaUbicacion.precision_m)} m)` : '';
-
-  const aviso = enJornadaActiva
-    ? ''
-    : '<p class="historial-vacio">No esta en jornada activa ahorita; esta es su ultima ubicacion conocida de hoy.</p>';
-
-  // Mapa embebido (OpenStreetMap, sin necesidad de llave ni de abrir otra pestaña).
-  const margenMapa = 0.006;
-  const bbox = [
-    ultimaUbicacion.lng - margenMapa,
-    ultimaUbicacion.lat - margenMapa,
-    ultimaUbicacion.lng + margenMapa,
-    ultimaUbicacion.lat + margenMapa,
-  ].map((n) => n.toFixed(6)).join(',');
-  const srcMapa = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&marker=${ultimaUbicacion.lat},${ultimaUbicacion.lng}&layer=mapnik`;
-
-  panel.innerHTML = `
-    ${aviso}
-    <iframe class="mapa-ubicacion" src="${srcMapa}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa de la ultima ubicacion"></iframe>
-    <p class="ubicacion-actual-texto">
-      <i class="ti ti-map-pin" aria-hidden="true"></i>
-      <a href="${url}" target="_blank" rel="noopener" class="enlace-tecnico">
-        ${ultimaUbicacion.lat.toFixed(5)}, ${ultimaUbicacion.lng.toFixed(5)}
-      </a>${precisionTexto} — ${formatoHora(ultimaUbicacion.ts_servidor)} (${haceTexto})
-    </p>
-  `;
-}
-
-// El admin puede pedir la ubicacion de un tecnico fuera del ciclo normal de
-// cada 2 minutos (por ejemplo si no esta en jornada activa). Se le manda un
-// push; el la comparte al tocarla (ver service-worker.js y tecnico/app.js).
-async function solicitarUbicacionAhora() {
-  const boton = document.getElementById('btn-solicitar-ubicacion');
-  const mensaje = document.getElementById('mensaje-solicitar-ubicacion');
-  boton.disabled = true;
-  boton.textContent = 'Enviando...';
-  mensaje.textContent = '';
-
-  const { data: { session } } = await supabaseCliente.auth.getSession();
-
-  try {
-    const respuesta = await fetch(`/api/tecnicos/${tecnicoId}/solicitar-ubicacion`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}` },
-    });
-    const resultado = await respuesta.json();
-
-    if (!respuesta.ok) {
-      mensaje.textContent = resultado.error || 'No se pudo enviar la solicitud.';
-      mensaje.className = 'mensaje-horario-inline error';
-      return;
-    }
-
-    mensaje.textContent = resultado.enviados > 0
-      ? `Se le avisó a ${tecnicoInfo.nombre}. En cuanto la comparta, se actualiza aquí arriba.`
-      : `Solicitud enviada. La ubicación de ${tecnicoInfo.nombre} llegará sola en cuanto tenga la app abierta.`;
-    mensaje.className = 'mensaje-horario-inline exito';
-  } catch (error) {
-    mensaje.textContent = 'No se pudo conectar con el servidor. Intenta de nuevo.';
-    mensaje.className = 'mensaje-horario-inline error';
-  } finally {
-    boton.disabled = false;
-    boton.innerHTML = '<i class="ti ti-current-location" aria-hidden="true"></i> Solicitar ubicacion ahora';
-  }
 }
 
 // ---------- Mini dashboard + calendario del mes ----------
@@ -442,7 +350,6 @@ async function agregarRegistroCorreccion(evento) {
     document.getElementById('corr-hora').value = '';
 
     await cargarMes();
-    await cargarUbicacionActual();
   } catch (error) {
     mostrarMensajeCorreccion('No se pudo conectar con el servidor. Intenta de nuevo.', true);
   } finally {

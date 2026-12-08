@@ -20,15 +20,17 @@ async function obtenerRegistrosDelDia(tecnicoId, fecha) {
   return data;
 }
 
+// Registros desde 8 dias atras: alcanza para la semana actual (lunes a hoy)
+// y para revisar el dia laboral anterior aunque hoy sea lunes.
 async function obtenerRegistrosDeLaSemana(tecnicoId) {
   const hoy = new Date();
   const inicioSemana = new Date(hoy);
-  inicioSemana.setDate(hoy.getDate() - 6);
+  inicioSemana.setDate(hoy.getDate() - 8);
   inicioSemana.setHours(0, 0, 0, 0);
 
   const { data, error } = await supabaseCliente
     .from('registros')
-    .select('id, tipo, ts_servidor, nota')
+    .select('id, tipo, ts_servidor, nota, hora_entrada_turno')
     .eq('tecnico_id', tecnicoId)
     .gte('ts_servidor', inicioSemana.toISOString())
     .order('ts_servidor', { ascending: true });

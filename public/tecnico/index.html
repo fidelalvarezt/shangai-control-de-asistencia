@@ -29,6 +29,12 @@
       <button type="button" id="btn-activar-avisos">Activar avisos</button>
     </div>
 
+    <div id="alerta-retardo" class="alerta-retardo" role="alert" hidden>
+      <svg class="alerta-icono" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg>
+      <p id="alerta-retardo-texto"></p>
+      <button type="button" id="alerta-retardo-cerrar" aria-label="Cerrar aviso">&times;</button>
+    </div>
+
     <section class="tarjeta-hero">
       <p id="reloj" class="reloj"></p>
       <p id="estado-actual" class="estado-actual"></p>
@@ -38,21 +44,6 @@
 
       <p id="mensaje-confirmacion" class="mensaje-confirmacion" hidden></p>
     </section>
-
-    <div class="stats-grid-tecnico">
-      <div class="stat-card-tecnico">
-        <span class="stat-card-label">Entrada hoy</span>
-        <span class="stat-card-valor" id="stat-entrada-hoy">--:--</span>
-      </div>
-      <div class="stat-card-tecnico">
-        <span class="stat-card-label">Horas hoy</span>
-        <span class="stat-card-valor" id="stat-horas-hoy">--</span>
-      </div>
-      <div class="stat-card-tecnico">
-        <span class="stat-card-label">Horas semana</span>
-        <span class="stat-card-valor" id="stat-horas-semana">--</span>
-      </div>
-    </div>
 
     <section class="seccion-historial">
       <h2>Hoy</h2>
@@ -67,6 +58,7 @@
             <tr>
               <th>Dia</th>
               <th>Entrada</th>
+              <th>Comida</th>
               <th>Salida</th>
             </tr>
           </thead>

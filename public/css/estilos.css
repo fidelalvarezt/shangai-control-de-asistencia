@@ -2379,3 +2379,17 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
   .inicio-panel-head .tablero-leyenda { display: none; }
 }
 @media print { .tablero-reporte, .filtros-reporte { display: none !important; } }
+
+/* ---------- Colaborador: alerta de retardo del dia anterior ---------- */
+.alerta-retardo { max-width: 420px; margin: 0 auto 16px; display: flex; align-items: flex-start; gap: 10px; background: #fdecec; border: 1px solid #f5c2c2; border-left: 5px solid var(--naranja); border-radius: 12px; padding: 12px 12px 12px 14px; color: #7a1414; }
+.alerta-retardo[hidden] { display: none; }
+.alerta-retardo .alerta-icono { flex: none; color: var(--naranja); margin-top: 1px; }
+.alerta-retardo p { margin: 0; flex: 1; font-size: 15px; line-height: 1.4; }
+.alerta-retardo strong { display: block; font-size: 16px; color: var(--naranja); }
+.alerta-retardo button { background: none; border: none; font-size: 24px; line-height: 1; color: #a33; cursor: pointer; min-width: 36px; min-height: 36px; }
+.tabla-semana .celda-comida { white-space: nowrap; font-size: 0.92em; color: #555; }
+.alerta-retardo p { text-align: left; }
+.tabla-semana th, .tabla-semana td { padding-left: 8px; padding-right: 8px; }
+.tabla-semana td { white-space: nowrap; font-size: 14px; }
+.tabla-semana .celda-dia { text-transform: capitalize; font-weight: 700; }
+.tabla-semana .celda-comida { font-size: 13px; }

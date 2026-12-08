@@ -385,48 +385,74 @@ function pintarHistorialHoy() {
   }
 }
 
+// Tabla "Esta semana" (lunes a hoy): solo horas de entrada, comida y salida.
+// Tambien revisa el ultimo dia anterior trabajado para avisar si llego tarde.
 async function cargarResumenSemana() {
-  const registrosSemana = await obtenerRegistrosDeLaSemana(perfil.id);
+  const registros = await obtenerRegistrosDeLaSemana(perfil.id);
   const porDia = {};
-  for (const registro of registrosSemana) {
-    const clave = new Date(registro.ts_servidor).toLocaleDateString('es-MX');
-    if (!porDia[clave]) porDia[clave] = [];
-    porDia[clave].push(registro);
-  }
+  for (const r of registros) (porDia[formatoFechaISOLocal(new Date(r.ts_servidor))] ||= []).push(r);
+  const hoy = new Date();
+  const hoyClave = formatoFechaISOLocal(hoy);
+  const lunes = new Date(hoy);
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+  const lunesClave = formatoFechaISOLocal(lunes);
+  // Horas cortas para que la tabla quepa en el celular: "9:05 a.m."
+  const hora = (r) => (r ? formatoHora(r.ts_servidor).replace(/^0/, '') : '');
+  const sinMeridiano = (t) => t.replace(/\s?[ap]\.\s?m\./, '');
+  const rangoComida = (i, f) => {
+    if (!f) return hora(i);
+    const a = hora(i), b = hora(f);
+    return a.slice(-4) === b.slice(-4) ? `${sinMeridiano(a)}–${b}` : `${a}–${b}`;
+  };
+  const horaEntradaDe = (lista) => {
+    const e = lista.find((r) => r.tipo === 'entrada');
+    return (e && e.hora_entrada_turno) || configEmpresa.hora_entrada;
+  };
 
   const cuerpo = document.getElementById('cuerpo-tabla-semana');
   cuerpo.innerHTML = '';
-  const dias = Object.keys(porDia).sort((a, b) => new Date(a) - new Date(b));
-
-  let horasSemanaTotal = 0;
-
+  const dias = Object.keys(porDia).filter((c) => c >= lunesClave && c <= hoyClave).sort();
   if (dias.length === 0) {
-    cuerpo.innerHTML = '<tr><td colspan="3" class="historial-vacio">Sin registros esta semana</td></tr>';
-  } else {
-    for (const clave of dias) {
-      const resumen = calcularResumenDia(porDia[clave], configEmpresa.horas_jornada);
-
-      // Si el dia todavia esta en curso (hay entrada pero no salida, o sea hoy
-      // mientras sigue trabajando), se cuentan las horas transcurridas hasta
-      // ahora, igual que en el stat "Horas hoy".
-      const horasDelDia = resumen.entrada && !resumen.salida
-        ? Math.max(0, (Date.now() - new Date(resumen.entrada.ts_servidor).getTime()) / 1000 / 60 / 60)
-        : resumen.horasTrabajadas;
-      horasSemanaTotal += horasDelDia || 0;
-
-      const esRetardo = resumen.entrada && esEntradaConRetardo(resumen.entrada.ts_servidor, configEmpresa.hora_entrada);
-      const fila = document.createElement('tr');
-      fila.innerHTML = `
-        <td>${formatoFechaCorta(new Date(porDia[clave][0].ts_servidor))}</td>
-        <td class="${esRetardo ? 'celda-retardo' : ''}">${formatoHora(resumen.entrada && resumen.entrada.ts_servidor)}</td>
-        <td>${formatoHora(resumen.salida && resumen.salida.ts_servidor)}</td>
-      `;
-      cuerpo.appendChild(fila);
-    }
+    cuerpo.innerHTML = '<tr><td colspan="4" class="historial-vacio">Sin registros esta semana</td></tr>';
+  }
+  for (const clave of dias) {
+    const r = calcularResumenDia(porDia[clave], configEmpresa.horas_jornada);
+    const [a, m, d] = clave.split('-').map(Number);
+    const esRetardo = r.entrada && esEntradaConRetardo(r.entrada.ts_servidor, horaEntradaDe(porDia[clave]));
+    const omitida = r.inicioComida && r.inicioComida.nota === NOTA_COMIDA_OMITIDA;
+    const comida = omitida ? 'Omitida' : r.inicioComida ? rangoComida(r.inicioComida, r.finComida) : '';
+    const fila = document.createElement('tr');
+    fila.innerHTML = `
+      <td class="celda-dia">${new Date(a, m - 1, d).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' }).replace('.', '')}</td>
+      <td class="${esRetardo ? 'celda-retardo' : ''}">${hora(r.entrada)}</td>
+      <td class="celda-comida">${comida}</td>
+      <td>${hora(r.salida)}</td>
+    `;
+    cuerpo.appendChild(fila);
   }
 
-  const elHorasSemana = document.getElementById('stat-horas-semana');
-  if (elHorasSemana) elHorasSemana.textContent = horasSemanaTotal.toFixed(1) + 'h';
+  // Alerta: el ultimo dia anterior a hoy en que checo entrada, si llego tarde.
+  const anteriores = Object.keys(porDia).filter((c) => c < hoyClave && porDia[c].some((x) => x.tipo === 'entrada')).sort();
+  const ultimo = anteriores[anteriores.length - 1];
+  const alerta = document.getElementById('alerta-retardo');
+  alerta.hidden = true;
+  if (!ultimo || localStorage.getItem('alertaRetardoVista') === hoyClave + ultimo) return;
+  const entrada = porDia[ultimo].find((x) => x.tipo === 'entrada');
+  const horaEsperada = horaEntradaDe(porDia[ultimo]);
+  if (!esEntradaConRetardo(entrada.ts_servidor, horaEsperada)) return;
+  const [a, m, d] = ultimo.split('-').map(Number);
+  const fechaUltimo = new Date(a, m - 1, d);
+  const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
+  const cuando = ultimo === formatoFechaISOLocal(ayer) ? 'Ayer' : 'El ' + fechaUltimo.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric' });
+  const [hh, mm] = horaEsperada.split(':').map(Number);
+  const esperada = new Date(fechaUltimo); esperada.setHours(hh, mm, 0, 0);
+  document.getElementById('alerta-retardo-texto').innerHTML =
+    `<strong>${cuando} llegaste tarde.</strong> Checaste a las ${formatoHora(entrada.ts_servidor)} y tu entrada es a las ${formatoHora(esperada.toISOString())}`;
+  alerta.hidden = false;
+  document.getElementById('alerta-retardo-cerrar').onclick = () => {
+    localStorage.setItem('alertaRetardoVista', hoyClave + ultimo);
+    alerta.hidden = true;
+  };
 }
 
 async function manejarClicBoton() {

@@ -1368,3 +1368,37 @@ input {
 [hidden] {
   display: none !important;
 }
+
+.fila-botones button {
+  flex: 1;
+}
+
+.formulario-alta select {
+  font-size: 16px;
+  padding: 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+  background: var(--blanco);
+  color: var(--gris-texto);
+}
+
+/* Encabezado del admin en celular: botones solo con icono */
+@media (max-width: 600px) {
+  .encabezado-admin {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .encabezado-admin h1 {
+    font-size: 16px;
+  }
+  .acciones-encabezado {
+    gap: 6px;
+  }
+  .acciones-encabezado .texto-boton {
+    display: none;
+  }
+  .acciones-encabezado .btn-config {
+    padding: 8px 10px;
+    font-size: 18px;
+  }
+}

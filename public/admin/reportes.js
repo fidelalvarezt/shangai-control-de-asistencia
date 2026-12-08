@@ -296,7 +296,6 @@ async function generarReporte(evento) {
       reporteActual = null;
       document.getElementById('hoja-reporte').hidden = true;
       document.getElementById('barra-reporte').hidden = true;
-      document.getElementById('tablero-reporte').hidden = true;
       mostrarMensajeReporte(`No hay registros en: ${periodo.etiqueta}.`, true);
       return;
     }
@@ -311,7 +310,6 @@ async function generarReporte(evento) {
       : 'Todas las sucursales';
 
     reporteActual = { periodo, filas, resumen, sucursal: sucursalElegida, generado: new Date() };
-    pintarTablero();
     pintarHojaReporte();
     document.getElementById('barra-reporte').hidden = false;
   } catch (error) {
@@ -416,56 +414,6 @@ function pintarHojaReporte() {
     <p class="hoja-nota">R = retardo. "Falta" = día laboral sin ninguna checada. "Fuera" = checó fuera de su sucursal. "Revisar" = checó sin internet, con GPS impreciso o falso: conviene confirmarlo.</p>
   `;
   hoja.hidden = false;
-}
-
-// Tablero visual arriba de la hoja: totales y una barra por empleado.
-function pintarTablero() {
-  const { resumen } = reporteActual;
-  const e = escaparHtml;
-  const t = resumen.reduce((acc, r) => {
-    acc.dias += r.dias; acc.retardos += r.retardos; acc.faltas += r.faltas;
-    acc.horas += r.horas; acc.extra += r.extra; acc.revisar += r.revisar + r.fuera;
-    return acc;
-  }, { dias: 0, retardos: 0, faltas: 0, horas: 0, extra: 0, revisar: 0 });
-  const asistencia = t.dias + t.faltas ? Math.round((t.dias / (t.dias + t.faltas)) * 100) : null;
-  const puntualidad = t.dias ? Math.round(((t.dias - t.retardos) / t.dias) * 100) : null;
-
-  const filas = resumen.map((r) => {
-    const total = r.dias + r.faltas || 1;
-    const ok = r.dias - r.retardos;
-    const tecnico = todosLosTecnicos.find((x) => x.nombre === r.nombre);
-    const pct = (n) => (n / total) * 100;
-    return `
-      <a class="tablero-persona" ${tecnico ? `href="/admin/tecnico.html?id=${encodeURIComponent(tecnico.id)}"` : ''}>
-        <div class="tablero-persona-nombre"><strong>${e(r.nombre)}</strong><span>${e(r.sucursal)}</span></div>
-        <div class="tablero-barra" title="${ok} a tiempo, ${r.retardos} retardos, ${r.faltas} faltas">
-          <i class="b-ok" style="width:${pct(ok)}%"></i><i class="b-ret" style="width:${pct(r.retardos)}%"></i><i class="b-falta" style="width:${pct(r.faltas)}%"></i>
-        </div>
-        <div class="tablero-persona-datos">
-          <span>${r.dias}<small>/${r.dias + r.faltas} días</small></span>
-          <span>${r.horas.toFixed(1)}<small> h</small></span>
-          ${r.revisar + r.fuera ? '<span class="tablero-alerta" title="Por revisar"><i class="ti ti-alert-triangle"></i>' + (r.revisar + r.fuera) + '</span>' : ''}
-        </div>
-      </a>`;
-  }).join('');
-
-  const tablero = document.getElementById('tablero-reporte');
-  tablero.innerHTML = `
-    <div class="perfil-kpis tablero-kpis">
-      <div class="perfil-kpi"><span class="perfil-kpi-valor">${asistencia != null ? asistencia + '%' : '—'}</span><span class="perfil-kpi-label">Asistencia</span></div>
-      <div class="perfil-kpi kpi-verde"><span class="perfil-kpi-valor">${puntualidad != null ? puntualidad + '%' : '—'}</span><span class="perfil-kpi-label">Puntualidad</span></div>
-      <div class="perfil-kpi kpi-amarillo"><span class="perfil-kpi-valor">${t.retardos}</span><span class="perfil-kpi-label">Retardos</span></div>
-      <div class="perfil-kpi kpi-rojo"><span class="perfil-kpi-valor">${t.faltas}</span><span class="perfil-kpi-label">Faltas</span></div>
-      <div class="perfil-kpi"><span class="perfil-kpi-valor">${Math.round(t.horas)}</span><span class="perfil-kpi-label">Horas</span></div>
-    </div>
-    <section class="inicio-panel">
-      <div class="inicio-panel-head">
-        <h2>Por empleado</h2>
-        <span class="tablero-leyenda"><span><i class="punto a-tiempo"></i>A tiempo</span><span><i class="punto retardo"></i>Retardo</span><span><i class="punto falta"></i>Falta</span></span>
-      </div>
-      <div class="tablero-lista">${filas}</div>
-    </section>`;
-  tablero.hidden = false;
 }
 
 function imprimirReporte() {

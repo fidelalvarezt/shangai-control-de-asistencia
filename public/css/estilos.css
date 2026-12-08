@@ -1833,3 +1833,126 @@ input {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Configuracion tipo tablero ---------- */
+
+.cfg-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cfg-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 16px;
+  background: var(--blanco);
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  color: var(--gris-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cfg-tile i {
+  font-size: 22px;
+  color: var(--naranja);
+  margin-bottom: 6px;
+}
+
+.cfg-tile strong {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.cfg-tile span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-tenue);
+}
+
+.cfg-tile.activo {
+  background: var(--azul);
+  border-color: var(--azul);
+  color: var(--blanco);
+  box-shadow: inset 0 -4px 0 var(--amarillo);
+}
+
+.cfg-tile.activo i { color: var(--amarillo); }
+.cfg-tile.activo span { color: rgba(255, 255, 255, 0.75); }
+
+.cfg-contenido {
+  max-width: 720px;
+}
+
+.cfg-oculto {
+  display: none !important;
+}
+
+.btn-agregar {
+  width: 100%;
+  padding: 14px;
+  border: 1.5px dashed var(--gris-tenue);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--gris-texto);
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.btn-agregar:active {
+  background: var(--gris-fondo);
+}
+
+.enlace-fila {
+  text-decoration: none;
+  color: inherit;
+}
+
+.item-inactivo {
+  opacity: 0.55;
+}
+
+#lista-empleados .sucursal-item i {
+  color: var(--gris-tenue);
+  align-self: center;
+}
+
+@media (max-width: 600px) {
+  .cfg-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---------- Boton Actualizar (encabezado) ---------- */
+.btn-actualizar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--amarillo);
+  color: #1c1c1c;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-right: 8px;
+}
+.btn-actualizar:hover { filter: brightness(0.95); }
+.btn-actualizar.girando svg { animation: girar-actualizar 0.8s linear infinite; }
+@keyframes girar-actualizar { to { transform: rotate(360deg); } }
+.encabezado-tecnico .btn-actualizar .texto-boton { display: none; }
+.encabezado-tecnico .btn-actualizar + .btn-salir { margin-left: 0; }
+@media (max-width: 640px) {
+  .btn-actualizar .texto-boton { display: none; }
+}
+.encabezado-tecnico .btn-actualizar { margin-left: auto; }
+.acciones-encabezado .btn-actualizar { margin-right: 0; }
+.encabezado-admin > .btn-actualizar { margin-left: auto; }

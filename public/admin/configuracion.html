@@ -24,14 +24,36 @@
 
     <div class="inicio-header">
       <div>
-        <p class="eyebrow">Configuracion</p>
         <h1>Configuracion</h1>
         
       </div>
     </div>
 
-    <div class="inicio-main-grid">
-      <section class="inicio-panel" id="panel-horario-general">
+    <nav class="cfg-tiles" id="cfg-tiles">
+      <button type="button" class="cfg-tile" data-panel="panel-sucursales">
+        <i class="ti ti-building-store" aria-hidden="true"></i>
+        <strong id="cnt-sucursales">-</strong><span>Sucursales</span>
+      </button>
+      <button type="button" class="cfg-tile" data-panel="panel-empleados">
+        <i class="ti ti-users" aria-hidden="true"></i>
+        <strong id="cnt-empleados">-</strong><span>Empleados</span>
+      </button>
+      <button type="button" class="cfg-tile" data-panel="panel-administradores" id="tile-equipo" hidden>
+        <i class="ti ti-user-shield" aria-hidden="true"></i>
+        <strong id="cnt-equipo">-</strong><span>Gerentes y encargados</span>
+      </button>
+      <button type="button" class="cfg-tile" data-panel="panel-horario-general" id="tile-horario">
+        <i class="ti ti-clock" aria-hidden="true"></i>
+        <strong id="cnt-horario">-</strong><span>Horario general</span>
+      </button>
+      <button type="button" class="cfg-tile" data-panel="panel-clave">
+        <i class="ti ti-lock" aria-hidden="true"></i>
+        <strong>&#8226;&#8226;&#8226;</strong><span>Mi contrasena</span>
+      </button>
+    </nav>
+
+    <div class="cfg-contenido">
+      <section class="inicio-panel cfg-panel" id="panel-horario-general">
         <div class="inicio-panel-head">
           <h2>Horario general (empleados sin sucursal)</h2>
         </div>
@@ -52,15 +74,16 @@
         </div>
       </section>
 
-      <section class="inicio-panel panel-ancho">
+      <section class="inicio-panel cfg-panel" id="panel-sucursales">
         <div class="inicio-panel-head">
           <h2>Sucursales</h2>
           <span id="contador-sucursales" class="pill-contador"></span>
         </div>
         <div class="panel-body">
           <ul id="lista-sucursales" class="lista-sucursales"></ul>
+          <button type="button" class="btn-agregar" id="btn-mostrar-form-sucursal">+ Agregar sucursal</button>
 
-          <form id="form-sucursal" class="formulario-alta">
+          <form id="form-sucursal" class="formulario-alta" hidden>
             <input type="hidden" id="suc-id" />
             <label for="suc-nombre">Nombre de la sucursal</label>
             <input id="suc-nombre" type="text" maxlength="80" placeholder="Ej. Sucursal Centro" required />
@@ -108,12 +131,14 @@
         </div>
       </section>
 
-      <section class="inicio-panel">
+      <section class="inicio-panel cfg-panel" id="panel-empleados">
         <div class="inicio-panel-head">
-          <h2>Dar de alta un empleado</h2>
+          <h2>Empleados</h2>
         </div>
         <div class="panel-body">
-          <form id="form-nuevo-tecnico" class="formulario-alta">
+          <ul id="lista-empleados" class="lista-sucursales"></ul>
+          <button type="button" class="btn-agregar" id="btn-mostrar-form-empleado">+ Agregar empleado</button>
+          <form id="form-nuevo-tecnico" class="formulario-alta" hidden>
             <label for="nt-nombre">Nombre completo</label>
             <input id="nt-nombre" type="text" required />
 
@@ -138,13 +163,14 @@
           <p id="mensaje-alta" class="mensaje-confirmacion" hidden></p>
         </div>
       </section>
-      <section class="inicio-panel" id="panel-administradores" hidden>
+      <section class="inicio-panel cfg-panel" id="panel-administradores" hidden>
         <div class="inicio-panel-head">
           <h2>Gerentes y encargados</h2>
         </div>
         <div class="panel-body">
           <ul id="lista-admins" class="lista-sucursales"></ul>
-          <form id="form-nuevo-admin" class="formulario-alta">
+          <button type="button" class="btn-agregar" id="btn-mostrar-form-admin">+ Agregar persona</button>
+          <form id="form-nuevo-admin" class="formulario-alta" hidden>
             <label for="na-nombre">Nombre</label>
             <input id="na-nombre" type="text" maxlength="80" required />
             <label for="na-usuario">Usuario</label>
@@ -164,7 +190,7 @@
         </div>
       </section>
 
-      <section class="inicio-panel">
+      <section class="inicio-panel cfg-panel" id="panel-clave">
         <div class="inicio-panel-head">
           <h2>Mi contrasena</h2>
         </div>

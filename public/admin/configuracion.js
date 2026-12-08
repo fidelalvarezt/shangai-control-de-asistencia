@@ -12,7 +12,11 @@ async function iniciar() {
 
   document.getElementById('form-sucursal').addEventListener('submit', guardarSucursal);
   document.getElementById('btn-mi-ubicacion').addEventListener('click', usarMiUbicacion);
-  document.getElementById('btn-cancelar-sucursal').addEventListener('click', limpiarFormularioSucursal);
+  document.getElementById('btn-cancelar-sucursal').addEventListener('click', () => {
+    limpiarFormularioSucursal();
+    document.getElementById('form-sucursal').hidden = true;
+    document.getElementById('btn-mostrar-form-sucursal').hidden = false;
+  });
   document.getElementById('lista-sucursales').addEventListener('click', manejarClickSucursal);
 
   perfilActual = perfilAdmin;
@@ -42,7 +46,30 @@ async function iniciar() {
   pintarSucursales();
   llenarSelectSucursales();
   if (esAdmin) cargarAdministradores();
-  if (esEncargado && sucursalesCache[0]) editarSucursal(sucursalesCache[0]);
+  if (esEncargado && sucursalesCache[0]) {
+    editarSucursal(sucursalesCache[0]);
+    document.getElementById('btn-mostrar-form-sucursal').hidden = true;
+  }
+  if (!esAdmin) document.getElementById('btn-mostrar-form-sucursal').hidden = true;
+  if (esEncargado) document.getElementById('tile-horario').hidden = true;
+  if (esAdmin) document.getElementById('tile-equipo').hidden = false;
+  const config = configuracionEmpresaCache;
+  document.getElementById('cnt-horario').textContent = config && config.hora_entrada ? config.hora_entrada.slice(0, 5) : '--';
+  document.getElementById('cfg-tiles').addEventListener('click', (e) => {
+    const tile = e.target.closest('.cfg-tile');
+    if (tile) mostrarPanel(tile.dataset.panel);
+  });
+  document.getElementById('btn-mostrar-form-sucursal').addEventListener('click', () => {
+    limpiarFormularioSucursal();
+    document.getElementById('form-sucursal').hidden = false;
+    document.getElementById('btn-mostrar-form-sucursal').hidden = true;
+    document.getElementById('btn-cancelar-sucursal').hidden = false;
+    document.getElementById('suc-nombre').focus();
+  });
+  document.getElementById('btn-mostrar-form-empleado').addEventListener('click', () => mostrarForm('form-nuevo-tecnico', 'btn-mostrar-form-empleado'));
+  document.getElementById('btn-mostrar-form-admin').addEventListener('click', () => mostrarForm('form-nuevo-admin', 'btn-mostrar-form-admin'));
+  cargarEmpleados();
+  mostrarPanel('panel-sucursales');
 }
 
 async function cargarConfiguracion() {
@@ -63,6 +90,7 @@ let perfilActual = null;
 function pintarSucursales() {
   const lista = document.getElementById('lista-sucursales');
   const sucursales = sucursalesCache;
+  document.getElementById('cnt-sucursales').textContent = sucursales.length;
   document.getElementById('contador-sucursales').textContent =
     sucursales.length === 1 ? '1 sucursal' : `${sucursales.length} sucursales`;
 
@@ -164,7 +192,11 @@ async function guardarSucursal(evento) {
     return;
   }
   mostrarMensaje('mensaje-sucursal', id ? 'Sucursal actualizada.' : 'Sucursal agregada.', false);
-  if (!esEncargado) limpiarFormularioSucursal();
+  if (!esEncargado) {
+    limpiarFormularioSucursal();
+    document.getElementById('form-sucursal').hidden = true;
+    document.getElementById('btn-mostrar-form-sucursal').hidden = false;
+  }
   await obtenerSucursales(true);
   if (esEncargado) sucursalesCache = sucursalesCache.filter((s) => s.id === perfilActual.sucursal_id);
   pintarSucursales();
@@ -188,6 +220,8 @@ function llenarSelectSucursales() {
 }
 
 function editarSucursal(sucursal) {
+  document.getElementById('form-sucursal').hidden = false;
+  document.getElementById('btn-mostrar-form-sucursal').hidden = true;
   document.getElementById('suc-id').value = sucursal.id;
   document.getElementById('suc-nombre').value = sucursal.nombre;
   document.getElementById('suc-direccion').value = sucursal.direccion || '';
@@ -334,6 +368,8 @@ async function manejarAltaTecnico(evento) {
       false
     );
     document.getElementById('form-nuevo-tecnico').reset();
+    llenarSelectSucursales();
+    cargarEmpleados();
   } catch (error) {
     mostrarMensaje('mensaje-alta', 'No se pudo conectar con el servidor. Intenta de nuevo.', true);
   } finally {
@@ -350,6 +386,7 @@ async function cargarAdministradores() {
     .select('id, nombre, usuario, rol, activo, sucursal_id')
     .in('rol', ['admin', 'superadmin', 'encargado'])
     .order('nombre');
+  document.getElementById('cnt-equipo').textContent = (data || []).filter((p) => p.rol !== 'superadmin').length;
   const lista = document.getElementById('lista-admins');
   lista.innerHTML = (data || []).map((p) => `
     <li class="sucursal-item">
@@ -419,6 +456,48 @@ async function cambiarMiClave(evento) {
   const { error } = await supabaseCliente.auth.updateUser({ password: nueva });
   mostrarMensaje('mensaje-clave', error ? 'No se pudo cambiar: ' + error.message : 'Contrasena cambiada.', !!error);
   if (!error) document.getElementById('form-mi-clave').reset();
+}
+
+// ---------- Tablero de configuracion ----------
+
+function mostrarPanel(id) {
+  document.querySelectorAll('.cfg-panel').forEach((p) => { p.classList.toggle('cfg-oculto', p.id !== id); });
+  document.querySelectorAll('.cfg-tile').forEach((t) => t.classList.toggle('activo', t.dataset.panel === id));
+  if (id === 'panel-administradores') document.getElementById('panel-administradores').hidden = false;
+}
+
+function mostrarForm(idForm, idBoton) {
+  document.getElementById(idForm).hidden = false;
+  document.getElementById(idBoton).hidden = true;
+  const primero = document.querySelector(`#${idForm} input:not([type=hidden])`);
+  if (primero) primero.focus();
+}
+
+async function cargarEmpleados() {
+  const { data } = await supabaseCliente
+    .from('perfiles')
+    .select('id, nombre, usuario, activo, sucursal_id')
+    .eq('rol', 'tecnico')
+    .order('activo', { ascending: false })
+    .order('nombre');
+  const empleados = data || [];
+  document.getElementById('cnt-empleados').textContent = empleados.filter((e) => e.activo).length;
+  const lista = document.getElementById('lista-empleados');
+  if (!empleados.length) {
+    lista.innerHTML = '<li class="sucursal-vacia">Todavia no hay empleados.</li>';
+    return;
+  }
+  lista.innerHTML = empleados.map((e) => {
+    const s = sucursalesCache.find((x) => x.id === e.sucursal_id);
+    return `
+      <li class="sucursal-item${e.activo ? '' : ' item-inactivo'}">
+        <a href="/admin/tecnico.html?id=${e.id}" class="sucursal-datos enlace-fila">
+          <strong>${escaparHtml(e.nombre)}</strong>
+          <span>${s ? escaparHtml(s.nombre) : 'Sin sucursal'}${e.usuario ? ' · ' + escaparHtml(e.usuario) : ''}${e.activo ? '' : ' · inactivo'}</span>
+        </a>
+        <i class="ti ti-chevron-right" aria-hidden="true"></i>
+      </li>`;
+  }).join('');
 }
 
 iniciar();

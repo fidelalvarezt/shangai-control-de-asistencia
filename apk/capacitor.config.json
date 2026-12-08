@@ -1,0 +1,9 @@
+{
+  "appId": "com.shangaiimport.controlasistencia",
+  "appName": "Asistencia Shangai",
+  "webDir": "www",
+  "server": {
+    "url": "https://control-asistencia-shangai-production.up.railway.app",
+    "cleartext": false
+  }
+}

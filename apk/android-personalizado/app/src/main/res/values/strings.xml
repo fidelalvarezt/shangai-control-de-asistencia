@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Asistencia Shangai</string>
+    <string name="title_activity_main">Asistencia Shangai</string>
+    <string name="package_name">com.shangaiimport.controlasistencia</string>
+    <string name="custom_url_scheme">com.shangaiimport.controlasistencia</string>
+</resources>

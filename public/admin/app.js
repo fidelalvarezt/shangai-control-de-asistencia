@@ -21,9 +21,6 @@ async function iniciar() {
     fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
   document.getElementById('btn-salir').addEventListener('click', cerrarSesion);
 
-  document.getElementById('buscador-tecnicos').addEventListener('input', (evento) => {
-    filtrarYPintarTecnicos(evento.target.value);
-  });
 
   const inputFecha = document.getElementById('fecha-resumen-dia');
   inputFecha.value = formatoFechaISOLocal(fechaResumenSeleccionada);
@@ -89,7 +86,6 @@ async function cargarResumenDelDia() {
 
   filasDelDia = filas;
   pintarDashboard();
-  filtrarYPintarTecnicos(document.getElementById('buscador-tecnicos').value);
 }
 
 // ---------- Dashboard por sucursal ----------

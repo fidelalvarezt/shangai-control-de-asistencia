@@ -2412,3 +2412,15 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
 .enlace-volver:active { transform: translateY(0); }
 .volver-icono { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #1c1c1c; color: var(--amarillo); transition: transform .12s; }
 .enlace-volver:hover .volver-icono { transform: translateX(-2px); }
+
+/* ---------- Ventana "¿Salir sin guardar?" ---------- */
+.modal-fondo { position: fixed; inset: 0; background: rgba(20,20,20,.55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 1000; }
+.modal-fondo.visible { display: flex; }
+.modal-caja { background: #fff; border-radius: 18px; padding: 24px 22px 20px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); border-top: 5px solid var(--amarillo); }
+.modal-icono { width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 50%; background: #fff6dc; color: #a06e00; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.modal-caja h2 { margin: 0 0 6px; font-size: 20px; }
+.modal-caja p { margin: 0 0 18px; color: #555; font-size: 15px; line-height: 1.4; }
+.modal-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal-botones button { border-radius: 12px; padding: 12px 10px; font-size: 15px; font-weight: 800; cursor: pointer; min-height: 46px; }
+.btn-modal-seguir { background: #1c1c1c; color: #fff; border: none; }
+.btn-modal-salir { background: #fff; color: var(--naranja); border: 2px solid var(--naranja); }

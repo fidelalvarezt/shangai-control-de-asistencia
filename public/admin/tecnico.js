@@ -29,6 +29,7 @@ async function iniciar() {
   document.getElementById('btn-alternar-activo').addEventListener('click', alternarActivo);
   document.getElementById('btn-eliminar-tecnico').addEventListener('click', eliminarTecnico);
   document.getElementById('form-correccion').addEventListener('submit', agregarRegistroCorreccion);
+  vigilarFormulario('form-correccion', () => { document.getElementById('corr-hora').value = ''; });
   document.getElementById('corr-fecha').value = formatoFechaISOLocal(new Date());
 
   await cargarInfoTecnico();
@@ -349,6 +350,7 @@ async function agregarRegistroCorreccion(evento) {
 
     mostrarMensajeCorreccion('Registro agregado correctamente.', false);
     document.getElementById('corr-hora').value = '';
+    marcarGuardado('form-correccion');
 
     await cargarMes();
   } catch (error) {

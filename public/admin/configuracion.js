@@ -15,7 +15,8 @@ async function iniciar() {
     document.getElementById('fila-minutos-comida').hidden = !e.target.checked;
   });
   document.getElementById('btn-mi-ubicacion').addEventListener('click', usarMiUbicacion);
-  document.getElementById('btn-cancelar-sucursal').addEventListener('click', () => {
+  document.getElementById('btn-cancelar-sucursal').addEventListener('click', async () => {
+    if (!(await confirmarSiHayCambios())) return;
     limpiarFormularioSucursal();
     document.getElementById('form-sucursal').hidden = true;
     document.getElementById('btn-mostrar-form-sucursal').hidden = false;
@@ -58,10 +59,27 @@ async function iniciar() {
   if (esAdmin) document.getElementById('tile-equipo').hidden = false;
   const config = configuracionEmpresaCache;
   document.getElementById('cnt-horario').textContent = config && config.hora_entrada ? config.hora_entrada.slice(0, 5) : '--';
-  document.getElementById('cfg-tiles').addEventListener('click', (e) => {
+  document.getElementById('cfg-tiles').addEventListener('click', async (e) => {
     const tile = e.target.closest('.cfg-tile');
-    if (tile) mostrarPanel(tile.dataset.panel);
+    if (tile && await confirmarSiHayCambios()) mostrarPanel(tile.dataset.panel);
   });
+  // Aviso de "salir sin guardar" en sucursales, colaboradores y equipo.
+  vigilarFormulario('form-sucursal', () => {
+    limpiarFormularioSucursal();
+    if (!esEncargado) {
+      document.getElementById('form-sucursal').hidden = true;
+      document.getElementById('btn-mostrar-form-sucursal').hidden = false;
+    } else if (sucursalesCache[0]) {
+      editarSucursal(sucursalesCache[0]);
+    }
+  });
+  const descartarAlta = (idForm, idBoton) => () => {
+    document.getElementById(idForm).reset();
+    document.getElementById(idForm).hidden = true;
+    document.getElementById(idBoton).hidden = false;
+  };
+  vigilarFormulario('form-nuevo-tecnico', descartarAlta('form-nuevo-tecnico', 'btn-mostrar-form-empleado'));
+  vigilarFormulario('form-nuevo-admin', descartarAlta('form-nuevo-admin', 'btn-mostrar-form-admin'));
   document.getElementById('btn-mostrar-form-sucursal').addEventListener('click', () => {
     limpiarFormularioSucursal();
     document.getElementById('form-sucursal').hidden = false;
@@ -195,6 +213,7 @@ async function guardarSucursal(evento) {
     mostrarMensaje('mensaje-sucursal', 'No se pudo guardar: ' + error.message, true);
     return;
   }
+  marcarGuardado('form-sucursal');
   mostrarMensaje('mensaje-sucursal', id ? 'Sucursal actualizada.' : 'Sucursal agregada.', false);
   if (!esEncargado) {
     limpiarFormularioSucursal();
@@ -271,6 +290,7 @@ async function manejarClickSucursal(evento) {
   if (!sucursal) return;
 
   if (boton.dataset.accion === 'editar') {
+    if (!(await confirmarSiHayCambios())) return;
     editarSucursal(sucursal);
     document.getElementById('suc-nombre').focus();
     return;
@@ -376,6 +396,7 @@ async function manejarAltaTecnico(evento) {
       false
     );
     document.getElementById('form-nuevo-tecnico').reset();
+    marcarGuardado('form-nuevo-tecnico');
     llenarSelectSucursales();
     cargarEmpleados();
   } catch (error) {
@@ -439,6 +460,7 @@ async function manejarAltaAdmin(evento) {
     mostrarMensajeFijo('mensaje-admin',
       `Cuenta creada. Usuario: ${usuario} - Contrasena temporal: ${contrasena} (que la cambie al entrar, en Configuracion).`, false);
     document.getElementById('form-nuevo-admin').reset();
+    marcarGuardado('form-nuevo-admin');
     cargarAdministradores();
   } catch (e) {
     mostrarMensajeFijo('mensaje-admin', 'No se pudo conectar con el servidor.', true);

@@ -315,24 +315,24 @@ function pintarHojaReporte() {
   const e = escaparHtml;
   const filasResumen = resumen.map((r) => `
     <tr>
-      <td>${e(r.nombre)}</td><td>${e(r.sucursal)}</td>
-      <td class="num">${r.dias}</td><td class="num">${r.horas.toFixed(2)}</td>
-      <td class="num">${r.extra > 0 ? r.extra.toFixed(2) : ''}</td>
-      <td class="num">${r.retardos || ''}</td><td class="num">${r.faltas || ''}</td><td class="num">${r.fuera || ''}</td><td class="num">${r.revisar || ''}</td>
+      <td data-label="Empleado" class="celda-titulo">${e(r.nombre)}</td><td data-label="Sucursal">${e(r.sucursal)}</td>
+      <td data-label="Días" class="num">${r.dias}</td><td data-label="Horas" class="num">${r.horas.toFixed(2)}</td>
+      <td data-label="Extra" class="num">${r.extra > 0 ? r.extra.toFixed(2) : ''}</td>
+      <td data-label="Retardos" class="num">${r.retardos || ''}</td><td data-label="Faltas" class="num">${r.faltas || ''}</td><td data-label="Fuera" class="num">${r.fuera || ''}</td><td data-label="Revisar" class="num">${r.revisar || ''}</td>
     </tr>`).join('');
   const filasDetalle = filas.map((f) => f.falta ? `
     <tr class="fila-falta">
-      <td>${e(f.tecnico)}</td><td>${e(fechaCorta(f.fecha))}</td>
-      <td colspan="6"><span class="marca-falta">Falta</span></td>
+      <td data-label="Empleado" class="celda-titulo">${e(f.tecnico)}</td><td data-label="Fecha">${e(fechaCorta(f.fecha))}</td>
+      <td colspan="6" data-label="Asistencia"><span class="marca-falta">Falta</span></td>
     </tr>` : `
     <tr>
-      <td>${e(f.tecnico)}</td><td>${e(fechaCorta(f.fecha))}</td>
-      <td>${e(f.entrada)}${f.retardo ? ' <span class="marca-retardo">R</span>' : ''}</td>
-      <td>${e(comidaTexto(f))}</td>
-      <td>${e(f.salida)}</td>
-      <td class="num">${horasTexto(f.horas)}</td>
-      <td>${f.fuera ? '<span class="marca-fuera">Fuera</span>' : e(f.marcoEn)}</td>
-      <td>${f.revisar ? '<span class="marca-revisar">' + e(f.revisar) + '</span>' : ''}</td>
+      <td data-label="Empleado" class="celda-titulo">${e(f.tecnico)}</td><td data-label="Fecha">${e(fechaCorta(f.fecha))}</td>
+      <td data-label="Entrada">${e(f.entrada)}${f.retardo ? ' <span class="marca-retardo">R</span>' : ''}</td>
+      <td data-label="Comida">${e(comidaTexto(f))}</td>
+      <td data-label="Salida">${e(f.salida)}</td>
+      <td data-label="Horas" class="num">${horasTexto(f.horas)}</td>
+      <td data-label="Checó en">${f.fuera ? '<span class="marca-fuera">Fuera</span>' : e(f.marcoEn)}</td>
+      <td data-label="Revisar">${f.revisar ? '<span class="marca-revisar">' + e(f.revisar) + '</span>' : ''}</td>
     </tr>`).join('');
 
   const hoja = document.getElementById('hoja-reporte');

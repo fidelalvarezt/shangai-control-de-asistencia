@@ -2214,3 +2214,69 @@ input {
   .perfil-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
   .calendario { max-width: 380px; }
 }
+
+/* ================= Celular y tableta: ajustes finales ================= */
+.enlace-volver { padding: 8px 0; }
+.enlace-cambiar-contrasena { padding: 10px 12px; }
+@media (min-width: 700px) {
+  .perfil-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
+  .calendario { max-width: 360px; }
+}
+@media (max-width: 480px) {
+  .perfil-kpis { grid-template-columns: repeat(2, 1fr); }
+  .perfil-kpi-valor { font-size: 24px; }
+  .perfil-kpi-label { font-size: 11px; }
+  .fila-correccion { grid-template-columns: 1fr 1fr; }
+  .fila-correccion #corr-fecha { grid-column: 1 / -1; order: 3; }
+  .fila-correccion #corr-hora { order: 2; }
+  .fila-correccion button { grid-column: 1 / -1; order: 4; min-height: 44px; }
+  .cal-dia { font-size: 14px; }
+  /* Tablero: el nombre completo arriba y la hora con el estado abajo */
+  .dash-persona { grid-template-columns: 10px 1fr auto; row-gap: 2px; }
+  .dash-persona-nombre { white-space: normal; grid-column: 2 / 3; }
+  .dash-persona-hora { grid-column: 2 / 3; grid-row: 2; font-size: 13px; }
+  .dash-persona-estado { grid-column: 3; grid-row: 1 / span 2; }
+  .dash-punto { grid-row: 1 / span 2; }
+}
+@media (max-width: 640px) {
+  .barra-reporte { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .btn-reporte { justify-content: center; padding: 10px 6px; font-size: 14px; }
+  .hoja-reporte { padding: 14px; }
+  .hoja-encabezado { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .hoja-encabezado h2 { font-size: 19px; }
+  /* Tablas del reporte en tarjetas: nada se corta ni hay que deslizar */
+  .tabla-reporte thead { display: none; }
+  .tabla-reporte, .tabla-reporte tbody, .tabla-reporte tr, .tabla-reporte td { display: block; width: 100%; }
+  .tabla-reporte tr {
+    border: 1px solid #eee; border-radius: 10px; margin-bottom: 8px; padding: 6px 10px;
+    background: #fff;
+  }
+  .tabla-reporte tbody tr:nth-child(even) td { background: transparent; }
+  .tabla-reporte td {
+    display: flex; justify-content: space-between; gap: 12px;
+    border: none; padding: 3px 0; white-space: normal; text-align: right;
+  }
+  .tabla-reporte td::before { content: attr(data-label); color: #888; font-size: 13px; text-align: left; }
+  .tabla-reporte td:empty { display: none; }
+  .tabla-reporte td.celda-titulo { font-weight: 800; font-size: 15px; }
+  .tabla-reporte td.celda-titulo::before { content: none; }
+  .tabla-reporte tr.fila-falta td { background: transparent !important; }
+  .tabla-reporte tr.fila-falta { background: var(--rojo-suave, #fdecec); }
+}
+@media print {
+  .tabla-reporte thead { display: table-header-group !important; }
+  .tabla-reporte tbody { display: table-row-group !important; }
+  .tabla-reporte tr { display: table-row !important; }
+  .tabla-reporte td { display: table-cell !important; }
+  .tabla-reporte td::before { content: none !important; }
+}
+
+/* Tableta: tabla del reporte compacta para que quepan todas las columnas */
+@media screen and (min-width: 641px) and (max-width: 1100px) {
+  .hoja-reporte { padding: 16px; }
+  .tabla-reporte { font-size: 12.5px; }
+  .tabla-reporte th { padding: 7px 6px; font-size: 12px; }
+  .tabla-reporte td { padding: 7px 6px; white-space: normal; }
+  .tabla-reporte td[data-label="Fecha"], .tabla-reporte td[data-label="Entrada"],
+  .tabla-reporte td[data-label="Salida"], .tabla-reporte td.num { white-space: nowrap; }
+}

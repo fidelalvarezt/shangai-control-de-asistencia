@@ -147,7 +147,7 @@ async function guardarSucursal(evento) {
     telefono: document.getElementById('suc-telefono').value.trim() || null,
     lat: coords.lat,
     lng: coords.lng,
-    radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 150,
+    radio_m: parseInt(document.getElementById('suc-radio').value, 10) || 9,
     hora_entrada: document.getElementById('suc-entrada').value || null,
     hora_salida: document.getElementById('suc-salida').value || null,
     usa_comida: document.getElementById('suc-comida').checked,
@@ -214,7 +214,7 @@ function calcularJornada(entrada, salida, usaComida) {
 function limpiarFormularioSucursal() {
   document.getElementById('form-sucursal').reset();
   document.getElementById('suc-id').value = '';
-  document.getElementById('suc-radio').value = 150;
+  document.getElementById('suc-radio').value = 9;
   document.getElementById('suc-entrada').value = '09:00';
   document.getElementById('suc-salida').value = '18:00';
   document.getElementById('suc-comida').checked = true;

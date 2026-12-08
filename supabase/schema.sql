@@ -246,3 +246,7 @@ alter policy ubicaciones_select_propio on ubicaciones_tiempo_real using (puede_v
 create policy sucursales_encargado_update on sucursales for update
   using (es_encargado_de(id)) with check (es_encargado_de(id));
 alter table sucursales add column if not exists telefono text;
+-- Radio chico (Fidel: menor a 10 m). La app suma el margen de error del GPS (hasta 25 m).
+alter table sucursales drop constraint if exists sucursales_radio_m_check;
+alter table sucursales add constraint sucursales_radio_m_check check (radio_m between 3 and 5000);
+alter table sucursales alter column radio_m set default 9;

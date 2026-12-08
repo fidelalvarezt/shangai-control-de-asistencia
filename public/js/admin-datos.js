@@ -128,7 +128,7 @@ function celdaConUbicacion(registro) {
   const url = `https://www.google.com/maps?q=${registro.lat},${registro.lng}`;
   const coords = `${registro.lat.toFixed(5)}, ${registro.lng.toFixed(5)}`;
   const precisionTexto = registro.precision_m != null ? ` (±${Math.round(registro.precision_m)} m)` : '';
-  const sucursal = sucursalDelRegistro(registro.lat, registro.lng);
+  const sucursal = sucursalDelRegistro(registro.lat, registro.lng, registro.precision_m);
   const etiquetaEmpresa = sucursal
     ? ` <span class="etiqueta-empresa"><i class="ti ti-building-store" aria-hidden="true"></i>${escaparHtml(sucursal.nombre)}</span>`
     : '';

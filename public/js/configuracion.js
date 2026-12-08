@@ -54,14 +54,18 @@ function distanciaEnMetros(lat1, lng1, lat2, lng2) {
 }
 
 // Devuelve la sucursal activa mas cercana cuyo radio contiene el punto, o null.
-function sucursalDelRegistro(lat, lng) {
+// Se suma el margen de error del GPS del celular (hasta 25 m), porque dentro de
+// un local el GPS suele fallar 10 a 30 m y con un radio chico casi nadie "estaria" ahi.
+const MARGEN_GPS_MAXIMO = 25;
+function sucursalDelRegistro(lat, lng, precision) {
   if (lat == null || lng == null) return null;
   let mejor = null;
   let mejorDistancia = Infinity;
   for (const sucursal of sucursalesCache) {
     if (!sucursal.activa) continue;
     const d = distanciaEnMetros(lat, lng, sucursal.lat, sucursal.lng);
-    if (d <= sucursal.radio_m && d < mejorDistancia) {
+    const margen = Math.min(Number(precision) || 0, MARGEN_GPS_MAXIMO);
+    if (d <= sucursal.radio_m + margen && d < mejorDistancia) {
       mejor = sucursal;
       mejorDistancia = d;
     }

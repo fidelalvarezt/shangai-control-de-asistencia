@@ -216,6 +216,6 @@ iniciar();
 
 function nombreSucursal(registro) {
   if (!registro || registro.lat == null) return '';
-  const sucursal = sucursalDelRegistro(registro.lat, registro.lng);
+  const sucursal = sucursalDelRegistro(registro.lat, registro.lng, registro.precision_m);
   return sucursal ? sucursal.nombre : 'Fuera';
 }

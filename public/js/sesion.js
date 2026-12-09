@@ -12,7 +12,7 @@ async function requerirSesion(rolesPermitidos) {
 
   const { data: perfil, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, rol, activo, categoria, sucursal_id')
+    .select('id, nombre, rol, activo, categoria, categoria_id, sucursal_id')
     .eq('id', session.user.id)
     .single();
 

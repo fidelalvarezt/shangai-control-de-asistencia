@@ -91,6 +91,66 @@ function correoDesdeUsuario(texto) {
   return limpio.includes('@') ? limpio : `${limpio}@${DOMINIO_USUARIOS}`;
 }
 
+// ---------- Categorias ----------
+// Cada categoria tiene un nivel de permisos; el rol interno sale de ahi.
+const ROL_DE_NIVEL = { total: 'admin', sucursal: 'encargado', colaborador: 'tecnico' };
+
+// Acepta categoria_id (nuevo) o, por compatibilidad con pantallas viejas en
+// cache, rol/categoria (antiguos) y lo traduce a la categoria equivalente.
+async function resolverCategoria(cuerpo) {
+  if (cuerpo.categoria_id) {
+    const { data } = await clienteAdmin.from('categorias').select('id, nombre, nivel').eq('id', cuerpo.categoria_id).single();
+    return data || null;
+  }
+  const nombre = cuerpo.rol === 'admin' ? 'Gerencia'
+    : cuerpo.rol === 'encargado' ? 'Encargado de sucursal'
+    : cuerpo.categoria === 'administracion' ? 'Administración'
+    : 'Colaboradores generales';
+  const { data } = await clienteAdmin.from('categorias').select('id, nombre, nivel').eq('nombre', nombre).maybeSingle();
+  if (data) return data;
+  const nivel = cuerpo.rol === 'admin' ? 'total' : cuerpo.rol === 'encargado' ? 'sucursal' : 'colaborador';
+  const { data: otra } = await clienteAdmin.from('categorias').select('id, nombre, nivel').eq('nivel', nivel).order('orden').limit(1);
+  return (otra && otra[0]) || null;
+}
+
+// Acceso total (desarrollador, Gerencia, RRHH...) asigna cualquier categoria;
+// un encargado solo categorias de colaboradores.
+function puedeAsignarCategoria(admin, categoria) {
+  if (admin.rol === 'superadmin' || admin.rol === 'admin') return true;
+  return categoria.nivel === 'colaborador';
+}
+
+// Cambia la categoria (y con ella los permisos) de una persona.
+app.patch('/api/personas/:id/categoria', async (req, res) => {
+  if (!clienteAdmin) {
+    return res.status(503).json({ error: 'Falta la clave SUPABASE_SERVICE_ROLE_KEY en el servidor.' });
+  }
+  const admin = await obtenerAdminDesdeToken(req);
+  if (!admin) return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
+
+  const id = req.params.id;
+  const { data: persona } = await clienteAdmin.from('perfiles').select('id, rol, sucursal_id').eq('id', id).single();
+  if (!persona) return res.status(404).json({ error: 'No se encontro a esa persona.' });
+  if (persona.rol === 'superadmin') return res.status(403).json({ error: 'El desarrollador no tiene categoria.' });
+  if (!(await puedeGestionarEmpleado(admin, id))) {
+    return res.status(403).json({ error: 'Esa persona no es de tu sucursal.' });
+  }
+  const categoria = await resolverCategoria({ categoria_id: (req.body || {}).categoria_id });
+  if (!categoria) return res.status(400).json({ error: 'Categoria invalida.' });
+  if (!puedeAsignarCategoria(admin, categoria)) {
+    return res.status(403).json({ error: 'Solo puedes asignar categorias de colaboradores.' });
+  }
+  const cambios = { categoria_id: categoria.id, rol: ROL_DE_NIVEL[categoria.nivel] };
+  if (req.body && 'sucursal_id' in req.body && admin.rol !== 'encargado') cambios.sucursal_id = req.body.sucursal_id || null;
+  const sucursalFinal = 'sucursal_id' in cambios ? cambios.sucursal_id : persona.sucursal_id;
+  if (categoria.nivel === 'sucursal' && !sucursalFinal) {
+    return res.status(400).json({ error: 'Primero asigna la sucursal que va a encargar.' });
+  }
+  const { error } = await clienteAdmin.from('perfiles').update(cambios).eq('id', id);
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ ok: true, categoria });
+});
+
 // Crea la cuenta de acceso de un tecnico nuevo (solo un admin puede hacerlo).
 app.post('/api/tecnicos', async (req, res) => {
   if (!clienteAdmin) {
@@ -104,28 +164,25 @@ app.post('/api/tecnicos', async (req, res) => {
     return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
   }
 
-  const { nombre, correo: correoOUsuario, contrasena, categoria } = req.body || {};
-  const rolNuevo = (req.body && req.body.rol) || 'tecnico';
+  const { nombre, correo: correoOUsuario, contrasena } = req.body || {};
 
   if (!nombre || !correoOUsuario || !contrasena) {
     return res.status(400).json({ error: 'Falta nombre, usuario o contrasena.' });
   }
-  if (!['tecnico', 'admin', 'encargado'].includes(rolNuevo)) {
-    return res.status(400).json({ error: 'Rol invalido.' });
+  const categoria = await resolverCategoria(req.body || {});
+  if (!categoria) {
+    return res.status(400).json({ error: 'Elige una categoria.' });
   }
-  // Jerarquia: desarrollador (superadmin) > gerente general (admin) > encargado de sucursal.
-  if (rolNuevo === 'admin' && admin.rol !== 'superadmin') {
-    return res.status(403).json({ error: 'Solo el desarrollador puede crear gerentes generales.' });
-  }
-  if (rolNuevo === 'encargado' && !['superadmin', 'admin'].includes(admin.rol)) {
-    return res.status(403).json({ error: 'Solo el gerente general puede crear encargados.' });
+  const rolNuevo = ROL_DE_NIVEL[categoria.nivel];
+  if (!puedeAsignarCategoria(admin, categoria)) {
+    return res.status(403).json({ error: 'Solo puedes asignar categorias de colaboradores.' });
   }
   let sucursalId = req.body.sucursal_id || null;
   if (admin.rol === 'encargado') sucursalId = admin.sucursal_id;
-  if (rolNuevo === 'encargado' && !sucursalId) {
-    return res.status(400).json({ error: 'Elige la sucursal del encargado.' });
+  if (categoria.nivel === 'sucursal' && !sucursalId) {
+    return res.status(400).json({ error: 'Elige la sucursal que va a encargar.' });
   }
-  if (rolNuevo === 'admin') sucursalId = null;
+  if (categoria.nivel === 'total') sucursalId = null;
   if (!correoOUsuario.includes('@') && !/^[a-z0-9._-]{3,30}$/i.test(correoOUsuario.trim())) {
     return res.status(400).json({ error: 'El usuario solo puede tener letras, numeros, punto, guion y guion bajo (3 a 30).' });
   }
@@ -133,10 +190,6 @@ app.post('/api/tecnicos', async (req, res) => {
   const usuario = correoOUsuario.includes('@') ? null : correoOUsuario.trim().toLowerCase();
   if (contrasena.length < 8) {
     return res.status(400).json({ error: 'La contrasena debe tener al menos 8 caracteres.' });
-  }
-  const categoriasValidas = ['administracion', 'colaboradores'];
-  if (categoria && !categoriasValidas.includes(categoria)) {
-    return res.status(400).json({ error: 'Categoria invalida.' });
   }
 
   const { data: nuevoUsuario, error: errorCrear } = await clienteAdmin.auth.admin.createUser({
@@ -157,8 +210,8 @@ app.post('/api/tecnicos', async (req, res) => {
     nombre,
     usuario,
     rol: rolNuevo,
+    categoria_id: categoria.id,
     activo: true,
-    categoria: rolNuevo === 'tecnico' ? (categoria || null) : null,
     sucursal_id: sucursalId,
   });
 
@@ -194,8 +247,8 @@ app.delete('/api/tecnicos/:id', async (req, res) => {
   if (perfilBorrar && perfilBorrar.rol === 'superadmin') {
     return res.status(403).json({ error: 'El usuario principal no se puede eliminar.' });
   }
-  if (perfilBorrar && perfilBorrar.rol === 'admin' && admin.rol !== 'superadmin') {
-    return res.status(403).json({ error: 'Solo el desarrollador puede eliminar gerentes.' });
+  if (idTecnico === admin.id) {
+    return res.status(403).json({ error: 'No puedes eliminar tu propia cuenta.' });
   }
   if (!(await puedeGestionarEmpleado(admin, idTecnico))) {
     return res.status(403).json({ error: 'Ese empleado no es de tu sucursal.' });

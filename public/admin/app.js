@@ -223,8 +223,9 @@ function pintarListaTecnicos(tecnicos) {
     const insignia = tecnico.activo
       ? '<span class="badge badge-activo">Activo</span>'
       : '<span class="badge badge-inactivo">Inactivo</span>';
-    const categoria = tecnico.categoria
-      ? `<span class="badge badge-categoria">${ETIQUETAS_CATEGORIA[tecnico.categoria] || tecnico.categoria}</span>`
+    const nombreCat = nombreCategoria(tecnico);
+    const categoria = nombreCat
+      ? `<span class="badge badge-categoria">${escaparHtml(nombreCat)}</span>`
       : '';
 
     li.innerHTML = `

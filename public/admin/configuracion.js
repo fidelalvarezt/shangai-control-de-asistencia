@@ -29,14 +29,22 @@ async function iniciar() {
   esEncargado = perfilAdmin.rol === 'encargado';
 
   document.getElementById('form-mi-clave').addEventListener('submit', cambiarMiClave);
-  document.getElementById('na-puesto').addEventListener('change', () => {
-    document.getElementById('campo-na-sucursal').hidden = document.getElementById('na-puesto').value !== 'encargado';
-  });
+  document.getElementById('na-puesto').addEventListener('change', actualizarCampoSucursalEquipo);
   if (esAdmin) {
     document.getElementById('panel-administradores').hidden = false;
+    document.getElementById('panel-categorias').hidden = false;
     document.getElementById('form-nuevo-admin').addEventListener('submit', manejarAltaAdmin);
-    // Solo el desarrollador crea gerentes generales.
-    if (!esSuperadmin) document.querySelector('#na-puesto option[value="admin"]').remove();
+    document.getElementById('form-categoria').addEventListener('submit', guardarCategoria);
+    document.getElementById('lista-categorias').addEventListener('click', manejarClickCategoria);
+    document.getElementById('lista-admins').addEventListener('change', cambiarCategoriaEquipo);
+    document.getElementById('btn-mostrar-form-categoria').addEventListener('click', () => {
+      limpiarFormularioCategoria();
+      mostrarForm('form-categoria', 'btn-mostrar-form-categoria');
+    });
+    document.getElementById('btn-cancelar-categoria').addEventListener('click', async () => {
+      if (!(await confirmarSiHayCambios())) return;
+      limpiarFormularioCategoria();
+    });
   }
 
   await cargarConfiguracion();
@@ -49,7 +57,8 @@ async function iniciar() {
   }
   pintarSucursales();
   llenarSelectSucursales();
-  if (esAdmin) cargarAdministradores();
+  llenarSelectsCategorias();
+  if (esAdmin) { cargarAdministradores(); pintarCategorias(); }
   if (esEncargado && sucursalesCache[0]) {
     editarSucursal(sucursalesCache[0]);
     document.getElementById('btn-mostrar-form-sucursal').hidden = true;
@@ -57,6 +66,7 @@ async function iniciar() {
   if (!esAdmin) document.getElementById('btn-mostrar-form-sucursal').hidden = true;
   if (esEncargado) document.getElementById('tile-horario').hidden = true;
   if (esAdmin) document.getElementById('tile-equipo').hidden = false;
+  if (esAdmin) document.getElementById('tile-categorias').hidden = false;
   const config = configuracionEmpresaCache;
   document.getElementById('cnt-horario').textContent = config && config.hora_entrada ? config.hora_entrada.slice(0, 5) : '--';
   document.getElementById('cfg-tiles').addEventListener('click', async (e) => {
@@ -80,6 +90,7 @@ async function iniciar() {
   };
   vigilarFormulario('form-nuevo-tecnico', descartarAlta('form-nuevo-tecnico', 'btn-mostrar-form-empleado'));
   vigilarFormulario('form-nuevo-admin', descartarAlta('form-nuevo-admin', 'btn-mostrar-form-admin'));
+  vigilarFormulario('form-categoria', limpiarFormularioCategoria);
   document.getElementById('btn-mostrar-form-sucursal').addEventListener('click', () => {
     limpiarFormularioSucursal();
     document.getElementById('form-sucursal').hidden = false;
@@ -379,7 +390,7 @@ async function manejarAltaTecnico(evento) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({ nombre, correo, contrasena, categoria, sucursal_id: document.getElementById('nt-sucursal').value || null }),
+      body: JSON.stringify({ nombre, correo, contrasena, categoria_id: categoria, sucursal_id: document.getElementById('nt-sucursal').value || null }),
     });
 
     const resultado = await respuesta.json();
@@ -398,6 +409,7 @@ async function manejarAltaTecnico(evento) {
     document.getElementById('form-nuevo-tecnico').reset();
     marcarGuardado('form-nuevo-tecnico');
     llenarSelectSucursales();
+    llenarSelectsCategorias();
     cargarEmpleados();
   } catch (error) {
     mostrarMensaje('mensaje-alta', 'No se pudo conectar con el servidor. Intenta de nuevo.', true);
@@ -412,25 +424,71 @@ async function manejarAltaTecnico(evento) {
 async function cargarAdministradores() {
   const { data } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, usuario, rol, activo, sucursal_id')
+    .select('id, nombre, usuario, rol, activo, sucursal_id, categoria_id')
     .in('rol', ['admin', 'superadmin', 'encargado'])
     .order('nombre');
-  document.getElementById('cnt-equipo').textContent = (data || []).filter((p) => p.rol !== 'superadmin').length;
+  // El desarrollador no se muestra: es un usuario oculto con control total.
+  const equipo = (data || []).filter((p) => p.rol !== 'superadmin' || p.id === perfilActual.id);
+  document.getElementById('cnt-equipo').textContent = equipo.filter((p) => p.rol !== 'superadmin').length;
   const lista = document.getElementById('lista-admins');
-  lista.innerHTML = (data || []).map((p) => `
+  if (!equipo.length) {
+    lista.innerHTML = '<li class="sucursal-vacia">Todavia no hay nadie con acceso al panel.</li>';
+    return;
+  }
+  lista.innerHTML = equipo.map((p) => {
+    const s = sucursalesCache.find((x) => x.id === p.sucursal_id);
+    const editable = p.rol !== 'superadmin' && p.id !== perfilActual.id;
+    const detalle = p.rol === 'superadmin'
+      ? 'Desarrollador (tu)'
+      : [p.usuario, p.rol === 'encargado' && s ? s.nombre : '', p.activo ? '' : 'inactivo'].filter(Boolean).map(escaparHtml).join(' · ');
+    const selector = editable
+      ? `<select class="sel-categoria-persona" data-id="${p.id}" data-actual="${p.categoria_id || ''}" aria-label="Categoria de ${escaparHtml(p.nombre)}">${opcionesCategorias(categoriasCache, p.categoria_id)}</select>`
+      : `<span class="pill-contador">${escaparHtml(p.rol === 'superadmin' ? 'Desarrollador' : nombreCategoria(p))}</span>`;
+    return `
     <li class="sucursal-item">
       <div class="sucursal-datos">
         <strong>${escaparHtml(p.nombre)}</strong>
-        <span>${p.usuario ? escaparHtml(p.usuario) + ' · ' : ''}${nombrePuesto(p)}${p.activo ? '' : ' · inactivo'}</span>
+        <span>${detalle}</span>
       </div>
-    </li>`).join('');
+      ${selector}
+    </li>`;
+  }).join('');
 }
 
-function nombrePuesto(p) {
-  if (p.rol === 'superadmin') return 'Desarrollador';
-  if (p.rol === 'admin') return 'Gerente general';
-  const s = sucursalesCache.find((x) => x.id === p.sucursal_id);
-  return 'Encargado' + (s ? ' · ' + escaparHtml(s.nombre) : '');
+function opcionesCategorias(lista, seleccionada) {
+  return lista.map((c) => `<option value="${c.id}"${c.id === seleccionada ? ' selected' : ''}>${escaparHtml(c.nombre)}</option>`).join('');
+}
+
+// Cambiar la categoria de alguien del equipo desde la lista (p. ej. de
+// Gerencia a Recursos Humanos, o regresarlo a colaborador).
+async function cambiarCategoriaEquipo(evento) {
+  const select = evento.target.closest('.sel-categoria-persona');
+  if (!select) return;
+  const categoria = categoriasCache.find((c) => c.id === select.value);
+  const body = { categoria_id: select.value };
+  const { data: { session } } = await supabaseCliente.auth.getSession();
+  try {
+    const r = await fetch(`/api/personas/${select.dataset.id}/categoria`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify(body),
+    });
+    const res = await r.json();
+    if (!r.ok) {
+      select.value = select.dataset.actual;
+      mostrarMensaje('mensaje-admin', res.error || 'No se pudo cambiar.', true);
+      return;
+    }
+    mostrarMensaje('mensaje-admin', categoria && categoria.nivel === 'colaborador'
+      ? `Listo: ahora es ${categoria.nombre} y aparece en Empleados.`
+      : 'Categoria cambiada.', false);
+    cargarAdministradores();
+    cargarEmpleados();
+    pintarCategorias();
+  } catch (e) {
+    select.value = select.dataset.actual;
+    mostrarMensaje('mensaje-admin', 'No se pudo conectar con el servidor.', true);
+  }
 }
 
 async function manejarAltaAdmin(evento) {
@@ -448,7 +506,7 @@ async function manejarAltaAdmin(evento) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({
         nombre, correo: usuario, contrasena,
-        rol: document.getElementById('na-puesto').value,
+        categoria_id: document.getElementById('na-puesto').value,
         sucursal_id: document.getElementById('na-sucursal').value || null,
       }),
     });
@@ -461,7 +519,9 @@ async function manejarAltaAdmin(evento) {
       `Cuenta creada. Usuario: ${usuario} - Contrasena temporal: ${contrasena} (que la cambie al entrar, en Configuracion).`, false);
     document.getElementById('form-nuevo-admin').reset();
     marcarGuardado('form-nuevo-admin');
+    llenarSelectsCategorias();
     cargarAdministradores();
+    pintarCategorias();
   } catch (e) {
     mostrarMensajeFijo('mensaje-admin', 'No se pudo conectar con el servidor.', true);
   } finally {
@@ -506,7 +566,7 @@ function mostrarForm(idForm, idBoton) {
 async function cargarEmpleados() {
   const { data } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, usuario, activo, sucursal_id')
+    .select('id, nombre, usuario, activo, sucursal_id, categoria_id')
     .eq('rol', 'tecnico')
     .order('activo', { ascending: false })
     .order('nombre');
@@ -523,11 +583,134 @@ async function cargarEmpleados() {
       <li class="sucursal-item${e.activo ? '' : ' item-inactivo'}">
         <a href="/admin/tecnico.html?id=${e.id}" class="sucursal-datos enlace-fila">
           <strong>${escaparHtml(e.nombre)}</strong>
-          <span>${s ? escaparHtml(s.nombre) : 'Sin sucursal'}${e.usuario ? ' · ' + escaparHtml(e.usuario) : ''}${e.activo ? '' : ' · inactivo'}</span>
+          <span>${[s ? s.nombre : 'Sin sucursal', nombreCategoria(e), e.usuario].filter(Boolean).map(escaparHtml).join(' · ')}${e.activo ? '' : ' · inactivo'}</span>
         </a>
         <i class="ti ti-chevron-right" aria-hidden="true"></i>
       </li>`;
   }).join('');
+}
+
+// ---------- Categorias ----------
+
+// Llena los selects de alta: Empleados usa categorias de colaboradores; el
+// equipo con acceso usa las de acceso total y las de encargado de sucursal.
+function llenarSelectsCategorias() {
+  const deColaborador = categoriasCache.filter((c) => c.nivel === 'colaborador');
+  const conAcceso = categoriasCache.filter((c) => c.nivel !== 'colaborador');
+  const selEmp = document.getElementById('nt-categoria');
+  selEmp.innerHTML = '<option value="" disabled>Selecciona una categoria</option>' + opcionesCategorias(deColaborador);
+  const predeterminada = deColaborador.find((c) => c.predeterminada) || deColaborador[0];
+  selEmp.value = predeterminada ? predeterminada.id : '';
+  const selEq = document.getElementById('na-puesto');
+  selEq.innerHTML = opcionesCategorias(conAcceso);
+  actualizarCampoSucursalEquipo();
+}
+
+function actualizarCampoSucursalEquipo() {
+  const c = categoriasCache.find((x) => x.id === document.getElementById('na-puesto').value);
+  document.getElementById('campo-na-sucursal').hidden = !c || c.nivel !== 'sucursal';
+}
+
+async function pintarCategorias() {
+  await obtenerCategorias(true);
+  const { data: personas } = await supabaseCliente.from('perfiles').select('categoria_id').neq('rol', 'superadmin');
+  const cuantos = {};
+  (personas || []).forEach((p) => { cuantos[p.categoria_id] = (cuantos[p.categoria_id] || 0) + 1; });
+  document.getElementById('cnt-categorias').textContent = categoriasCache.length;
+  const lista = document.getElementById('lista-categorias');
+  lista.innerHTML = categoriasCache.map((c) => {
+    const n = cuantos[c.id] || 0;
+    const borrar = c.predeterminada ? '' :
+      `<button type="button" class="btn-icono peligro" data-accion="borrar" data-id="${c.id}" title="Borrar"><i class="ti ti-trash" aria-hidden="true"></i></button>`;
+    return `
+      <li class="sucursal-item">
+        <span class="sucursal-icono"><i class="ti ${c.nivel === 'total' ? 'ti-shield-check' : c.nivel === 'sucursal' ? 'ti-building-store' : 'ti-user'}" aria-hidden="true"></i></span>
+        <div class="sucursal-datos">
+          <strong>${escaparHtml(c.nombre)}</strong>
+          <span>${NIVELES_CATEGORIA[c.nivel]} · ${n === 1 ? '1 persona' : n + ' personas'}${c.predeterminada ? ' · predeterminada' : ''}</span>
+        </div>
+        <div class="sucursal-acciones">
+          <button type="button" class="btn-icono" data-accion="editar" data-id="${c.id}" title="Editar"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+          ${borrar}
+        </div>
+      </li>`;
+  }).join('');
+}
+
+function limpiarFormularioCategoria() {
+  const form = document.getElementById('form-categoria');
+  form.reset();
+  document.getElementById('cat-id').value = '';
+  document.getElementById('cat-nivel').disabled = false;
+  document.getElementById('btn-guardar-categoria').textContent = 'Agregar categoria';
+  form.hidden = true;
+  document.getElementById('btn-mostrar-form-categoria').hidden = false;
+}
+
+async function guardarCategoria(evento) {
+  evento.preventDefault();
+  const id = document.getElementById('cat-id').value;
+  const nombre = document.getElementById('cat-nombre').value.trim();
+  const nivel = document.getElementById('cat-nivel').value;
+  const actual = categoriasCache.find((c) => c.id === id);
+  const fila = actual && actual.predeterminada ? { nombre } : { nombre, nivel };
+  const consulta = id
+    ? supabaseCliente.from('categorias').update(fila).eq('id', id)
+    : supabaseCliente.from('categorias').insert(fila);
+  const { error } = await consulta;
+  if (error) {
+    const texto = /duplicate|unique/i.test(error.message) ? 'Ya existe una categoria con ese nombre.' : 'No se pudo guardar: ' + error.message;
+    mostrarMensaje('mensaje-categoria', texto, true);
+    return;
+  }
+  marcarGuardado('form-categoria');
+  mostrarMensaje('mensaje-categoria', id ? 'Categoria actualizada.' : `Categoria "${nombre}" agregada.`, false);
+  limpiarFormularioCategoria();
+  await pintarCategorias();
+  llenarSelectsCategorias();
+  cargarAdministradores();
+  cargarEmpleados();
+}
+
+async function manejarClickCategoria(evento) {
+  const boton = evento.target.closest('button[data-accion]');
+  if (!boton) return;
+  const categoria = categoriasCache.find((c) => c.id === boton.dataset.id);
+  if (!categoria) return;
+
+  if (boton.dataset.accion === 'editar') {
+    if (!(await confirmarSiHayCambios())) return;
+    mostrarForm('form-categoria', 'btn-mostrar-form-categoria');
+    document.getElementById('cat-id').value = categoria.id;
+    document.getElementById('cat-nombre').value = categoria.nombre;
+    document.getElementById('cat-nivel').value = categoria.nivel;
+    // Las predeterminadas solo cambian de nombre, no de permisos.
+    document.getElementById('cat-nivel').disabled = categoria.predeterminada;
+    document.getElementById('btn-guardar-categoria').textContent = 'Guardar cambios';
+    marcarGuardado('form-categoria');
+    return;
+  }
+
+  if (boton.dataset.accion === 'borrar') {
+    if (boton.dataset.confirmar !== '1') {
+      boton.dataset.confirmar = '1';
+      boton.classList.add('confirmar');
+      boton.title = 'Toca otra vez para borrar';
+      setTimeout(() => { boton.dataset.confirmar = ''; boton.classList.remove('confirmar'); }, 4000);
+      return;
+    }
+    const { error } = await supabaseCliente.from('categorias').delete().eq('id', categoria.id);
+    if (error) {
+      const texto = /foreign key|violates/i.test(error.message)
+        ? `No se puede borrar: hay personas en ${categoria.nombre}. Cambialas de categoria primero.`
+        : 'No se pudo borrar: ' + error.message;
+      mostrarMensaje('mensaje-categoria', texto, true);
+      return;
+    }
+    mostrarMensaje('mensaje-categoria', `Se borro ${categoria.nombre}.`, false);
+    await pintarCategorias();
+    llenarSelectsCategorias();
+  }
 }
 
 iniciar();

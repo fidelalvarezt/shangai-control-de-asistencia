@@ -428,3 +428,100 @@ alter table perfiles add column if not exists es_demo boolean not null default f
 -- 2026-12-08: comida opcional; minutos de comida configurables (por sucursal y general).
 alter table public.sucursales add column if not exists minutos_comida integer not null default 60 check (minutos_comida between 0 and 240);
 alter table public.configuracion_empresa add column if not exists minutos_comida integer not null default 60 check (minutos_comida between 0 and 240);
+
+-- ===== Categorias personalizables (2026-12-09) =====
+-- Categorias de usuario personalizables (pedido de Fidel 2026-12-09).
+-- Cada categoria tiene un nivel de permisos que decide el rol interno:
+--   total       -> admin      (ve y administra todo, igual que Gerencia)
+--   sucursal    -> encargado  (solo su sucursal y sus colaboradores)
+--   colaborador -> tecnico    (solo checa su asistencia)
+-- El desarrollador (superadmin) no tiene categoria y nunca cambia.
+create table if not exists public.categorias (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null unique check (length(trim(nombre)) between 2 and 60),
+  nivel text not null check (nivel in ('total', 'sucursal', 'colaborador')),
+  predeterminada boolean not null default false,
+  orden int not null default 100,
+  creado_en timestamptz not null default now()
+);
+grant select, insert, update, delete on public.categorias to authenticated;
+grant all on public.categorias to service_role;
+alter table public.categorias enable row level security;
+create policy categorias_select on public.categorias for select using (auth.uid() is not null);
+create policy categorias_insert on public.categorias for insert with check (es_admin());
+create policy categorias_update on public.categorias for update using (es_admin()) with check (es_admin());
+create policy categorias_delete on public.categorias for delete using (es_admin() and not predeterminada);
+
+insert into public.categorias (nombre, nivel, predeterminada, orden) values
+  ('Gerencia', 'total', true, 1),
+  ('Recursos Humanos', 'total', true, 2),
+  ('Colaboradores generales', 'colaborador', true, 3),
+  ('Encargado de sucursal', 'sucursal', false, 10),
+  ('Administración', 'colaborador', false, 11)
+on conflict (nombre) do nothing;
+
+alter table public.perfiles add column if not exists categoria_id uuid references public.categorias(id) on delete restrict;
+
+create or replace function public.rol_de_nivel(n text) returns rol
+language sql immutable set search_path = public as $$
+  select case n when 'total' then 'admin'::rol when 'sucursal' then 'encargado'::rol else 'tecnico'::rol end
+$$;
+
+-- Mantiene perfiles.rol alineado con su categoria.
+create or replace function public.perfiles_sincronizar_categoria() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_nivel text;
+begin
+  if new.rol = 'superadmin' then
+    new.categoria_id := null;
+    return new;
+  end if;
+  if new.categoria_id is null then
+    select id into new.categoria_id from categorias
+     where nivel = case new.rol when 'admin' then 'total' when 'encargado' then 'sucursal' else 'colaborador' end
+     order by orden limit 1;
+  end if;
+  select nivel into v_nivel from categorias where id = new.categoria_id;
+  if v_nivel is not null then
+    new.rol := rol_de_nivel(v_nivel);
+  end if;
+  return new;
+end $$;
+drop trigger if exists perfiles_sincronizar_categoria on public.perfiles;
+create trigger perfiles_sincronizar_categoria before insert or update of categoria_id, rol on public.perfiles
+  for each row execute function public.perfiles_sincronizar_categoria();
+
+-- Las predeterminadas no cambian de nivel; si cambia el nivel de otra, se
+-- actualiza el rol de quienes la tienen.
+create or replace function public.categorias_proteger() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.predeterminada := old.predeterminada;
+  if old.predeterminada and new.nivel <> old.nivel then
+    raise exception 'Los permisos de una categoria predeterminada no se pueden cambiar';
+  end if;
+  return new;
+end $$;
+drop trigger if exists categorias_proteger on public.categorias;
+create trigger categorias_proteger before update on public.categorias
+  for each row execute function public.categorias_proteger();
+
+create or replace function public.categorias_propagar_nivel() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.nivel <> old.nivel then
+    update perfiles set rol = rol_de_nivel(new.nivel) where categoria_id = new.id and rol <> 'superadmin';
+  end if;
+  return new;
+end $$;
+drop trigger if exists categorias_propagar_nivel on public.categorias;
+create trigger categorias_propagar_nivel after update on public.categorias
+  for each row execute function public.categorias_propagar_nivel();
+
+-- Migrar a la gente que ya existe.
+update public.perfiles p set categoria_id = c.id from public.categorias c
+ where p.categoria_id is null and p.rol <> 'superadmin' and c.nombre = case
+   when p.rol = 'admin' then 'Gerencia'
+   when p.rol = 'encargado' then 'Encargado de sucursal'
+   when p.categoria = 'administracion' then 'Administración'
+   else 'Colaboradores generales' end;

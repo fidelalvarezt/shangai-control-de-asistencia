@@ -79,7 +79,7 @@ function armarReporteIndividual() {
   reporteIndividual = {
     nombre: tecnicoInfo.nombre,
     sucursal: sucursal ? sucursal.nombre : 'Sin sucursal',
-    categoria: tecnicoInfo.categoria ? (ETIQUETAS_CATEGORIA[tecnicoInfo.categoria] || tecnicoInfo.categoria) : '',
+    categoria: nombreCategoria(tecnicoInfo),
     horario: configEmpresa && configEmpresa.hora_entrada ? `${configEmpresa.hora_entrada.slice(0, 5)} a ${(configEmpresa.hora_salida || '').slice(0, 5)}` : '',
     mes: nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1),
     generado: new Date(),

@@ -4,6 +4,7 @@
 
 let tecnicoId = null;
 let tecnicoInfo = null;
+let perfilSesion = null;
 let configEmpresa = null;
 let fechaHistorialSeleccionada = new Date();
 
@@ -21,6 +22,7 @@ async function iniciar() {
     return;
   }
 
+  perfilSesion = perfilAdmin;
   configEmpresa = await obtenerConfiguracionEmpresa();
 
   document.getElementById('cal-anterior').addEventListener('click', () => moverMes(-1));
@@ -40,7 +42,7 @@ async function iniciar() {
 async function cargarInfoTecnico() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, activo, categoria, creado_en, sucursal_id')
+    .select('id, nombre, activo, categoria, categoria_id, creado_en, sucursal_id')
     .eq('id', tecnicoId)
     .single();
 
@@ -53,7 +55,7 @@ async function cargarInfoTecnico() {
   document.getElementById('nombre-tecnico').textContent = data.nombre;
 
   const partes = [data.activo ? 'Activo' : 'Inactivo'];
-  partes.push(data.categoria ? ETIQUETAS_CATEGORIA[data.categoria] || data.categoria : 'Sin categoria');
+  partes.push(nombreCategoria(data) || 'Sin categoria');
   document.getElementById('detalle-tecnico').textContent = partes.join(' — ');
 
   const btnAlternar = document.getElementById('btn-alternar-activo');
@@ -66,6 +68,48 @@ async function cargarInfoTecnico() {
     .map((s) => `<option value="${s.id}">${escaparHtml(s.nombre)}</option>`).join('');
   select.value = data.sucursal_id || '';
   select.onchange = cambiarSucursalEmpleado;
+
+  // Categoria: con acceso total se puede pasar a cualquiera (p. ej. a Recursos
+  // Humanos); un encargado solo entre categorias de colaboradores.
+  const selCat = document.getElementById('sel-categoria-empleado');
+  const accesoTotal = ['superadmin', 'admin'].includes(perfilSesion.rol);
+  const opciones = categoriasCache.filter((c) => accesoTotal || c.nivel === 'colaborador');
+  selCat.innerHTML = opciones
+    .map((c) => `<option value="${c.id}">${escaparHtml(c.nombre)}${c.nivel === 'colaborador' ? '' : ' (' + NIVELES_CATEGORIA[c.nivel].toLowerCase() + ')'}</option>`)
+    .join('');
+  if (!data.categoria_id) selCat.insertAdjacentHTML('afterbegin', '<option value="" selected disabled>Sin categoria</option>');
+  else selCat.value = data.categoria_id;
+  selCat.onchange = cambiarCategoriaEmpleado;
+}
+
+async function cambiarCategoriaEmpleado(evento) {
+  const select = evento.target;
+  const aviso = document.getElementById('mensaje-categoria-empleado');
+  const categoria = categoriasCache.find((c) => c.id === select.value);
+  const { data: { session } } = await supabaseCliente.auth.getSession();
+  let error = null;
+  try {
+    const r = await fetch(`/api/personas/${tecnicoId}/categoria`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ categoria_id: select.value }),
+    });
+    if (!r.ok) error = (await r.json()).error || 'No se pudo guardar.';
+  } catch (e) {
+    error = 'No se pudo conectar con el servidor.';
+  }
+  if (error) {
+    aviso.textContent = error;
+    select.value = tecnicoInfo.categoria_id || '';
+    return;
+  }
+  tecnicoInfo.categoria_id = select.value;
+  aviso.textContent = categoria && categoria.nivel !== 'colaborador'
+    ? `Guardado. Ahora entra al panel con permisos de ${categoria.nombre}.`
+    : 'Guardado';
+  const partes = [tecnicoInfo.activo ? 'Activo' : 'Inactivo', nombreCategoria(tecnicoInfo) || 'Sin categoria'];
+  document.getElementById('detalle-tecnico').textContent = partes.join(' — ');
+  setTimeout(() => { aviso.textContent = ''; }, 5000);
 }
 
 async function cambiarSucursalEmpleado(evento) {

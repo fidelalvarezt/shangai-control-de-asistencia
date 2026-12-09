@@ -246,7 +246,7 @@ async function generarReporte(evento) {
 
         filas.push({
           tecnico: tecnico.nombre,
-          categoria: tecnico.categoria ? (ETIQUETAS_CATEGORIA[tecnico.categoria] || tecnico.categoria) : '',
+          categoria: nombreCategoria(tecnico),
           sucursal: sucursalDia ? sucursalDia.nombre : '',
           fecha,
           clave,

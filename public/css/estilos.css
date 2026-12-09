@@ -2483,3 +2483,18 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
 }
 @media (prefers-reduced-motion: reduce) { .d2-sucursal, .d2-persona, .d2-anillo-valor { animation: none; } }
 .d2-nowrap { white-space: nowrap; }
+
+/* Categoria de cada persona del equipo (lista en Configuracion) */
+.sel-categoria-persona {
+  font-size: 15px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 8px;
+  background: var(--blanco);
+  max-width: 48%;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .lista-sucursales .sucursal-item { flex-wrap: wrap; }
+  .sel-categoria-persona { max-width: 100%; width: 100%; }
+}

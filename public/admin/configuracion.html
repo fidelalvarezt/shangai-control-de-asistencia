@@ -40,7 +40,11 @@
       </button>
       <button type="button" class="cfg-tile" data-panel="panel-administradores" id="tile-equipo" hidden>
         <i class="ti ti-user-shield" aria-hidden="true"></i>
-        <strong id="cnt-equipo">-</strong><span>Gerentes y encargados</span>
+        <strong id="cnt-equipo">-</strong><span>Equipo con acceso</span>
+      </button>
+      <button type="button" class="cfg-tile" data-panel="panel-categorias" id="tile-categorias" hidden>
+        <i class="ti ti-tags" aria-hidden="true"></i>
+        <strong id="cnt-categorias">-</strong><span>Categorias</span>
       </button>
       <button type="button" class="cfg-tile" data-panel="panel-horario-general" id="tile-horario">
         <i class="ti ti-clock" aria-hidden="true"></i>
@@ -160,8 +164,6 @@
             <label for="nt-categoria">Categoria</label>
             <select id="nt-categoria" required>
               <option value="" disabled selected>Selecciona una categoria</option>
-              <option value="administracion">Administración</option>
-              <option value="colaboradores">Colaboradores generales</option>
             </select>
 
             <button type="submit" id="btn-crear-tecnico">Crear cuenta</button>
@@ -171,7 +173,7 @@
       </section>
       <section class="inicio-panel cfg-panel" id="panel-administradores" hidden>
         <div class="inicio-panel-head">
-          <h2>Gerentes y encargados</h2>
+          <h2>Equipo con acceso al panel</h2>
         </div>
         <div class="panel-body">
           <ul id="lista-admins" class="lista-sucursales"></ul>
@@ -181,11 +183,8 @@
             <input id="na-nombre" type="text" maxlength="80" required />
             <label for="na-usuario">Usuario</label>
             <input id="na-usuario" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ej. encargado.centro" required />
-            <label for="na-puesto">Puesto</label>
-            <select id="na-puesto">
-              <option value="encargado">Encargado de sucursal</option>
-              <option value="admin">Gerente general</option>
-            </select>
+            <label for="na-puesto">Categoria</label>
+            <select id="na-puesto"></select>
             <div id="campo-na-sucursal">
               <label for="na-sucursal">Sucursal</label>
               <select id="na-sucursal"></select>
@@ -193,6 +192,32 @@
             <button type="submit" id="btn-crear-admin">Crear cuenta</button>
           </form>
           <p id="mensaje-admin" class="mensaje-confirmacion" hidden></p>
+        </div>
+      </section>
+
+      <section class="inicio-panel cfg-panel" id="panel-categorias" hidden>
+        <div class="inicio-panel-head">
+          <h2>Categorias</h2>
+        </div>
+        <div class="panel-body">
+          <ul id="lista-categorias" class="lista-sucursales"></ul>
+          <button type="button" class="btn-agregar" id="btn-mostrar-form-categoria">+ Agregar categoria</button>
+          <form id="form-categoria" class="formulario-alta" hidden>
+            <input type="hidden" id="cat-id" />
+            <label for="cat-nombre">Nombre</label>
+            <input id="cat-nombre" type="text" maxlength="60" placeholder="Ej. Ventas" required />
+            <label for="cat-nivel">Permisos</label>
+            <select id="cat-nivel" required>
+              <option value="colaborador">Solo checa asistencia</option>
+              <option value="sucursal">Encarga una sucursal (ve solo esa)</option>
+              <option value="total">Acceso total (igual que Gerencia)</option>
+            </select>
+            <div class="fila-botones">
+              <button type="submit" id="btn-guardar-categoria">Agregar categoria</button>
+              <button type="button" id="btn-cancelar-categoria" class="btn-secundario">Cancelar</button>
+            </div>
+          </form>
+          <p id="mensaje-categoria" class="mensaje-confirmacion" hidden></p>
         </div>
       </section>
 

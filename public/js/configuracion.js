@@ -5,7 +5,7 @@
 let configuracionEmpresaCache = null;
 
 async function obtenerConfiguracionEmpresa(forzarRecarga = false) {
-  await obtenerSucursales(forzarRecarga);
+  await Promise.all([obtenerSucursales(forzarRecarga), obtenerCategorias(forzarRecarga)]);
   if (configuracionEmpresaCache && !forzarRecarga) return configuracionEmpresaCache;
 
   const { data, error } = await supabaseCliente
@@ -95,7 +95,7 @@ function horarioDe(persona) {
     hora_entrada: general.hora_entrada,
     hora_salida: general.hora_salida,
     horas_jornada: general.horas_jornada || 8,
-    usa_comida: persona ? ['colaboradores', 'tecnicos'].includes(persona.categoria) : false,
+    usa_comida: !!persona,
     minutos_comida: general.minutos_comida ?? 60,
     sucursal: null,
   };
@@ -116,3 +116,37 @@ const ETIQUETAS_CATEGORIA = {
   ingenieria: 'Ingenieria',
   tecnicos: 'Tecnicos',
 };
+
+// ---------- Categorias de usuario ----------
+// Las crea el admin (tabla "categorias"). Cada una tiene un nivel de permisos:
+// total (igual que Gerencia), sucursal (encargado) o colaborador (solo checa).
+let categoriasCache = [];
+
+const NIVELES_CATEGORIA = {
+  total: 'Acceso total',
+  sucursal: 'Solo su sucursal',
+  colaborador: 'Solo checa asistencia',
+};
+
+async function obtenerCategorias(forzarRecarga = false) {
+  if (categoriasCache.length && !forzarRecarga) return categoriasCache;
+  const { data, error } = await supabaseCliente
+    .from('categorias')
+    .select('id, nombre, nivel, predeterminada, orden')
+    .order('orden')
+    .order('nombre');
+  if (error) {
+    console.error('Error al leer las categorias:', error);
+    return categoriasCache;
+  }
+  categoriasCache = data || [];
+  return categoriasCache;
+}
+
+// Nombre de la categoria de una persona (o la etiqueta vieja si no tiene).
+function nombreCategoria(persona) {
+  if (!persona) return '';
+  const c = categoriasCache.find((x) => x.id === persona.categoria_id);
+  if (c) return c.nombre;
+  return persona.categoria ? (ETIQUETAS_CATEGORIA[persona.categoria] || persona.categoria) : '';
+}

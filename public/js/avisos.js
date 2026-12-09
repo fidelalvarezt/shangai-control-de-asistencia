@@ -93,7 +93,8 @@ async function reprogramarRecordatorios(horario, yaEntroHoy, pedirPermiso) {
     const programadas = [];
     for (let i = 0; i < 7; i++) {
       const dia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + i, h, m + 5, 0);
-      if (dia.getDay() === 0) continue;
+      if (typeof esDiaLaboral === 'function' ? !esDiaLaboral(horario, dia) : dia.getDay() === 0) continue;
+      if (horario.ausencias && horario.ausencias.some((x) => x.desde <= formatoFechaISOLocal(dia) && x.hasta >= formatoFechaISOLocal(dia))) continue;
       if (dia <= ahora) continue;
       if (i === 0 && yaEntroHoy) continue;
       programadas.push({

@@ -18,8 +18,11 @@ async function iniciar() {
   perfil = await requerirSesion(['tecnico']);
   if (!perfil) return;
   await obtenerConfiguracionEmpresa();
-  // Horario de su sucursal (o el general si no tiene sucursal).
+  await completarHorarioPropio(perfil);
+  // Su horario propio, o el de su sucursal (o el general si no tiene sucursal).
   configEmpresa = horarioDe(perfil);
+  const hoyAus = new Date();
+  configEmpresa.ausencias = await obtenerAusencias([perfil.id], hoyAus, new Date(hoyAus.getFullYear(), hoyAus.getMonth(), hoyAus.getDate() + 8));
   pintarInfoSucursal();
 
   document.getElementById('saludo').textContent = `Hola, ${perfil.nombre}`;

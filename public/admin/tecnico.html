@@ -46,6 +46,7 @@
       <button type="button" id="btn-reporte-individual" class="btn-reporte principal"><i class="ti ti-file-text" aria-hidden="true"></i> Reporte del mes</button>
       <p class="perfil-kpis-nota" id="kpis-nota"></p>
     </div>
+    <p class="perfil-ausencias-nota" id="ausencias-nota" hidden></p>
 
     <div class="perfil-grid">
     <!-- Calendario del mes -->
@@ -62,6 +63,8 @@
           <span><i class="punto retardo"></i>Retardo</span>
           <span><i class="punto falta"></i>Falta</span>
           <span><i class="punto revisar"></i>Revisar</span>
+          <span><i class="punto vacaciones"></i>Vacaciones</span>
+          <span><i class="punto justificada"></i>Justificada</span>
         </div>
       </div>
     </section>
@@ -74,6 +77,75 @@
       </div>
       <div class="panel-body" id="detalle-dia"></div>
     </section>
+    </div>
+
+    <!-- Horario propio del colaborador (sustituye al de su sucursal) -->
+    <section class="inicio-panel no-imprimir" id="panel-horario-propio">
+      <div class="inicio-panel-head"><h2 id="titulo-horario-propio">Horario</h2></div>
+      <div class="panel-body">
+        <form id="form-horario-propio">
+          <div class="seg-control" role="group" aria-label="Tipo de horario">
+            <button type="button" data-modo="sucursal" id="hp-modo-sucursal">Igual que la sucursal</button>
+            <button type="button" data-modo="propio" id="hp-modo-propio">Horario propio</button>
+          </div>
+          <div id="hp-detalle">
+            <div class="hp-horas">
+              <div><label for="hp-entrada">Entrada</label><input type="time" id="hp-entrada" /></div>
+              <div><label for="hp-salida">Salida</label><input type="time" id="hp-salida" /></div>
+            </div>
+            <p class="hp-sub">Días que trabaja</p>
+            <div class="hp-dias" id="hp-dias"></div>
+            <label class="hp-switch"><span>Tiene hora de comida</span><input type="checkbox" id="hp-comida" /><i aria-hidden="true"></i></label>
+            <div class="hp-minutos" id="hp-minutos-fila" hidden>
+              <label for="hp-minutos">Minutos de comida</label>
+              <input type="number" id="hp-minutos" min="5" max="240" step="5" value="60" />
+            </div>
+          </div>
+          <p class="hp-nota" id="hp-nota"></p>
+          <button type="submit" class="btn-grande btn-negro" id="hp-guardar">Guardar horario</button>
+          <p class="mensaje-horario-inline" id="hp-mensaje"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Vacaciones y faltas justificadas -->
+    <section class="inicio-panel no-imprimir" id="panel-ausencias">
+      <div class="inicio-panel-head"><h2>Vacaciones y justificantes</h2></div>
+      <div class="panel-body">
+        <div id="lista-ausencias"></div>
+        <button type="button" class="btn-grande btn-rojo" id="btn-nueva-ausencia">+ Agregar vacaciones o justificante</button>
+
+        <form id="form-ausencia" class="form-ausencia" hidden>
+          <p class="hp-sub">¿Qué vas a registrar?</p>
+          <div class="aus-tipos">
+            <button type="button" class="aus-tipo" data-tipo="vacaciones"><span class="aus-tipo-ico vac" aria-hidden="true"></span>Vacaciones</button>
+            <button type="button" class="aus-tipo" data-tipo="justificada"><span class="aus-tipo-ico jus" aria-hidden="true"></span>Falta justificada</button>
+          </div>
+          <div class="hp-horas">
+            <div><label for="aus-desde">Desde</label><input type="date" id="aus-desde" required /></div>
+            <div><label for="aus-hasta">Hasta</label><input type="date" id="aus-hasta" required /></div>
+          </div>
+          <label class="hp-sub" for="aus-motivo">Motivo</label>
+          <input type="text" id="aus-motivo" maxlength="200" placeholder="Ej. Cita médica" />
+          <p class="hp-sub" id="aus-foto-titulo">Foto del justificante</p>
+          <label class="aus-foto" id="aus-foto-caja">
+            <input type="file" id="aus-foto" accept="image/*,application/pdf" />
+            <span id="aus-foto-texto">Tomar foto o elegir de la galería</span>
+            <img id="aus-foto-prev" alt="Vista previa del justificante" hidden />
+          </label>
+          <div class="aus-botones">
+            <button type="button" class="btn-grande btn-borde" id="aus-cancelar">Cancelar</button>
+            <button type="submit" class="btn-grande btn-negro" id="aus-guardar">Guardar</button>
+          </div>
+          <p class="mensaje-horario-inline" id="aus-mensaje"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Foto del justificante en grande -->
+    <div class="visor-foto" id="visor-foto" hidden>
+      <button type="button" class="visor-cerrar" id="visor-cerrar" aria-label="Cerrar">&times;</button>
+      <img id="visor-img" alt="Justificante" />
     </div>
 
     <!-- Reporte individual del mes (se puede imprimir o descargar) -->
@@ -131,5 +203,6 @@
   <script src="/js/sin-guardar.js"></script>
   <script src="/admin/tecnico.js"></script>
   <script src="/admin/reporte-individual.js"></script>
+  <script src="/admin/horario-ausencias.js"></script>
 </body>
 </html>

@@ -400,18 +400,36 @@ async function revisarRetardos() {
     const { inicio, fin } = limitesDelDiaMeridaUTC(ahora.anio, ahora.mes, ahora.dia);
     const fechaHoy = `${ahora.anio}-${String(ahora.mes + 1).padStart(2, '0')}-${String(ahora.dia).padStart(2, '0')}`;
 
-    const { data: todos, error: errorTecnicos } = await clienteAdmin
+    let { data: todos, error: errorTecnicos } = await clienteAdmin
       .from('perfiles')
-      .select('id, nombre, sucursal_id')
+      .select('id, nombre, sucursal_id, horario_propio, hora_entrada_propia, dias_laborales')
       .eq('rol', 'tecnico')
       .eq('activo', true);
+    if (errorTecnicos) {
+      // Base de datos sin las columnas de horario propio todavia: se usa lo basico.
+      ({ data: todos, error: errorTecnicos } = await clienteAdmin
+        .from('perfiles').select('id, nombre, sucursal_id').eq('rol', 'tecnico').eq('activo', true));
+    }
 
     if (errorTecnicos || !todos) return;
 
-    // Cada quien con la hora de entrada de su sucursal (o la general).
+    // Quien tiene vacaciones o falta justificada hoy no recibe aviso.
+    const { data: ausenciasHoy } = await clienteAdmin
+      .from('ausencias')
+      .select('tecnico_id')
+      .lte('desde', fechaHoy)
+      .gte('hasta', fechaHoy);
+    const conAusencia = new Set((ausenciasHoy || []).map((a) => a.tecnico_id));
+    const diaSemana = new Date(Date.UTC(ahora.anio, ahora.mes, ahora.dia)).getUTCDay();
+
+    // Cada quien con su horario propio, o la hora de entrada de su sucursal (o la general).
     const tecnicos = [];
     for (const t of todos) {
-      const horaEntrada = (t.sucursal_id && horaPorSucursal[t.sucursal_id]) || (config && config.hora_entrada);
+      if (conAusencia.has(t.id)) continue;
+      const propio = t.horario_propio && t.hora_entrada_propia;
+      const dias = propio && Array.isArray(t.dias_laborales) ? t.dias_laborales.map(Number) : [1, 2, 3, 4, 5, 6];
+      if (!dias.includes(diaSemana)) continue;
+      const horaEntrada = (propio && t.hora_entrada_propia) || (t.sucursal_id && horaPorSucursal[t.sucursal_id]) || (config && config.hora_entrada);
       if (!horaEntrada) continue;
       const [h, m] = horaEntrada.split(':').map(Number);
       if (minutosAhora < h * 60 + m + 5) continue;

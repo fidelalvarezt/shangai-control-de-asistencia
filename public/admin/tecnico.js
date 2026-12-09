@@ -35,12 +35,13 @@ async function iniciar() {
   await cargarInfoTecnico();
   if (tecnicoInfo) configEmpresa = horarioDe(tecnicoInfo);
   await cargarMes();
+  if (tecnicoInfo && typeof iniciarHorarioAusencias === 'function') iniciarHorarioAusencias();
 }
 
 async function cargarInfoTecnico() {
   const { data, error } = await supabaseCliente
     .from('perfiles')
-    .select('id, nombre, activo, categoria, creado_en, sucursal_id')
+    .select('id, nombre, activo, categoria, creado_en, sucursal_id, ' + COLUMNAS_HORARIO_PROPIO)
     .eq('id', tecnicoId)
     .single();
 
@@ -81,6 +82,7 @@ async function cambiarSucursalEmpleado(evento) {
 let mesVisible = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let diaElegido = formatoFechaISOLocal(new Date());
 let diasDelMes = {};
+let ausenciasDelMes = [];
 
 function moverMes(delta) {
   mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + delta, 1);
@@ -95,7 +97,11 @@ function moverMes(delta) {
 async function cargarMes() {
   const inicio = new Date(mesVisible);
   const fin = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
-  const registros = await obtenerRegistrosEnRango([tecnicoId], inicio, fin);
+  const [registros, ausencias] = await Promise.all([
+    obtenerRegistrosEnRango([tecnicoId], inicio, fin),
+    obtenerAusencias([tecnicoId], inicio, fin),
+  ]);
+  ausenciasDelMes = ausencias;
   const porDia = agruparPorDia(registros);
   const hoyClave = formatoFechaISOLocal(new Date());
 
@@ -107,7 +113,7 @@ async function cargarMes() {
   inicioPersona.setHours(0, 0, 0, 0);
 
   diasDelMes = {};
-  const totales = { asistencias: 0, retardos: 0, faltas: 0, horas: 0, laborables: 0 };
+  const totales = { asistencias: 0, retardos: 0, faltas: 0, horas: 0, laborables: 0, vacaciones: 0, justificadas: 0 };
 
   for (let dia = new Date(inicio); dia < fin; dia.setDate(dia.getDate() + 1)) {
     const clave = formatoFechaISOLocal(dia);
@@ -115,6 +121,8 @@ async function cargarMes() {
     let estado = 'nada';
     let resumen = null;
     let revisar = false;
+    const ausencia = ausenciaDelDia(ausencias, tecnicoId, clave);
+    const laboral = esDiaLaboral(configEmpresa, dia);
 
     if (lista) {
       const entradaReg = lista.find((r) => r.tipo === 'entrada');
@@ -127,7 +135,10 @@ async function cargarMes() {
       totales.asistencias += 1;
       if (tarde) totales.retardos += 1;
       totales.horas += resumen.horasTrabajadas || 0;
-    } else if (dia.getDay() === 0) {
+    } else if (ausencia && laboral) {
+      estado = ausencia.tipo;
+      if (ausencia.tipo === 'vacaciones') totales.vacaciones += 1; else totales.justificadas += 1;
+    } else if (!laboral) {
       estado = 'descanso';
     } else if (clave === hoyClave) {
       estado = 'pendiente';
@@ -135,8 +146,8 @@ async function cargarMes() {
       estado = 'falta';
       totales.faltas += 1;
     }
-    if (dia.getDay() !== 0 && clave <= hoyClave && dia >= inicioPersona) totales.laborables += 1;
-    diasDelMes[clave] = { estado, resumen, revisar, registros: lista || [] };
+    if (laboral && !(ausencia && !lista) && clave <= hoyClave && dia >= inicioPersona) totales.laborables += 1;
+    diasDelMes[clave] = { estado, resumen, revisar, registros: lista || [], ausencia, laboral };
   }
 
   const nombreMes = inicio.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
@@ -146,6 +157,12 @@ async function cargarMes() {
   document.getElementById('kpi-faltas').textContent = totales.faltas;
   document.getElementById('kpi-horas').textContent = Math.round(totales.horas);
   document.getElementById('kpis-nota').textContent = `Resumen de ${nombreMes}`;
+  const notaAus = [];
+  if (totales.justificadas) notaAus.push(`${totales.justificadas} ${totales.justificadas === 1 ? 'falta justificada' : 'faltas justificadas'}`);
+  if (totales.vacaciones) notaAus.push(`${totales.vacaciones} ${totales.vacaciones === 1 ? 'día' : 'días'} de vacaciones`);
+  const notaAusEl = document.getElementById('ausencias-nota');
+  notaAusEl.textContent = notaAus.join(' · ');
+  notaAusEl.hidden = notaAus.length === 0;
 
   pintarCalendario();
   pintarDetalleDia();
@@ -184,6 +201,8 @@ const TEXTO_ESTADO = {
   falta: ['Falta', 'badge-falta'],
   pendiente: ['Aún no llega', 'badge-inactivo'],
   descanso: ['Descanso', 'badge-inactivo'],
+  vacaciones: ['Vacaciones', 'badge-vacaciones'],
+  justificada: ['Justificada', 'badge-justificada'],
   nada: ['Sin registros', 'badge-inactivo'],
 };
 
@@ -208,6 +227,12 @@ function pintarDetalleDia() {
   const [etiqueta, clase] = TEXTO_ESTADO[info.estado];
   estadoEl.textContent = etiqueta;
   estadoEl.className = 'badge ' + clase;
+
+  if (info.ausencia && (!info.resumen || info.estado === 'vacaciones' || info.estado === 'justificada')) {
+    cuerpo.innerHTML = htmlDetalleAusencia(info.ausencia);
+    activarFotosAusencia(cuerpo);
+    return;
+  }
 
   if (!info.resumen) {
     cuerpo.innerHTML = `<p class="historial-vacio">${info.estado === 'falta' ? 'No checó ese día.' : 'Sin checadas.'}</p>`;

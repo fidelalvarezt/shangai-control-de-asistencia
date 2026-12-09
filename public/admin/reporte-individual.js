@@ -29,7 +29,7 @@ function armarReporteIndividual() {
   if (!tecnicoInfo) return;
   const sucursal = sucursalesCache.find((s) => s.id === tecnicoInfo.sucursal_id);
   const nombreMes = mesVisible.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
-  const totales = { asistencias: 0, laborables: 0, retardos: 0, faltas: 0, horas: 0, extra: 0, revisar: 0 };
+  const totales = { asistencias: 0, laborables: 0, retardos: 0, faltas: 0, horas: 0, extra: 0, revisar: 0, vacaciones: 0, justificadas: 0 };
   const filas = [];
   const hoyClave = formatoFechaISOLocal(new Date());
 
@@ -40,6 +40,11 @@ function armarReporteIndividual() {
       totales.faltas += 1;
       totales.laborables += 1;
       filas.push({ fecha, falta: true, observaciones: 'Falta' });
+      continue;
+    }
+    if (info.estado === 'vacaciones' || info.estado === 'justificada') {
+      if (info.estado === 'vacaciones') totales.vacaciones += 1; else totales.justificadas += 1;
+      filas.push({ fecha, ausencia: info.estado, observaciones: (info.ausencia && info.ausencia.motivo) || '' });
       continue;
     }
     if (!info.resumen) {
@@ -58,7 +63,7 @@ function armarReporteIndividual() {
     if (!r.salida && clave < hoyClave) notas.push('Sin salida');
     if (info.revisar) totales.revisar += 1;
     totales.asistencias += 1;
-    if (fecha.getDay() !== 0) totales.laborables += 1;
+    if (info.laboral !== false) totales.laborables += 1;
     totales.horas += r.horasTrabajadas || 0;
     totales.extra += r.horasExtra || 0;
     filas.push({
@@ -80,7 +85,7 @@ function armarReporteIndividual() {
     nombre: tecnicoInfo.nombre,
     sucursal: sucursal ? sucursal.nombre : 'Sin sucursal',
     categoria: tecnicoInfo.categoria ? (ETIQUETAS_CATEGORIA[tecnicoInfo.categoria] || tecnicoInfo.categoria) : '',
-    horario: configEmpresa && configEmpresa.hora_entrada ? `${configEmpresa.hora_entrada.slice(0, 5)} a ${(configEmpresa.hora_salida || '').slice(0, 5)}` : '',
+    horario: configEmpresa && configEmpresa.hora_entrada ? `${configEmpresa.propio ? 'Horario propio ' : ''}${configEmpresa.hora_entrada.slice(0, 5)} a ${(configEmpresa.hora_salida || '').slice(0, 5)}` : '',
     mes: nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1),
     generado: new Date(),
     totales,
@@ -109,7 +114,11 @@ function pintarHojaIndividual() {
     cal += `<div class="ri-cal-dia estado-${info.estado}">${Number(clave.slice(8))}</div>`;
   }
 
-  const filas = R.filas.map((f) => f.falta ? `
+  const filas = R.filas.map((f) => f.ausencia ? `
+    <tr class="fila-${f.ausencia}">
+      <td data-label="Día" class="celda-titulo">${e(fechaTexto(f.fecha))}</td>
+      <td colspan="5" data-label="Asistencia"><span class="marca-${f.ausencia}">${f.ausencia === 'vacaciones' ? 'Vacaciones' : 'Falta justificada'}</span>${f.observaciones ? ' · ' + e(f.observaciones) : ''}</td>
+    </tr>` : f.falta ? `
     <tr class="fila-falta">
       <td data-label="Día" class="celda-titulo">${e(fechaTexto(f.fecha))}</td>
       <td colspan="5" data-label="Asistencia"><span class="marca-falta">Falta</span></td>
@@ -142,10 +151,12 @@ function pintarHojaIndividual() {
         <div class="ri-kpi ri-rojo"><strong>${t.faltas}</strong><span>Faltas</span></div>
         <div class="ri-kpi"><strong>${t.horas.toFixed(1)}</strong><span>Horas</span></div>
         <div class="ri-kpi"><strong>${t.extra.toFixed(1)}</strong><span>Horas extra</span></div>
+        ${t.justificadas ? `<div class="ri-kpi"><strong style="color:#6a3fb0">${t.justificadas}</strong><span>Justificadas</span></div>` : ''}
+        ${t.vacaciones ? `<div class="ri-kpi"><strong style="color:#1d55a8">${t.vacaciones}</strong><span>Vacaciones</span></div>` : ''}
       </div>
       <div class="ri-cal">
         <div class="ri-cal-grid">${cal}</div>
-        <div class="ri-leyenda"><span><i class="punto a-tiempo"></i>A tiempo</span><span><i class="punto retardo"></i>Retardo</span><span><i class="punto falta"></i>Falta</span></div>
+        <div class="ri-leyenda"><span><i class="punto a-tiempo"></i>A tiempo</span><span><i class="punto retardo"></i>Retardo</span><span><i class="punto falta"></i>Falta</span><span><i class="punto vacaciones"></i>Vacaciones</span><span><i class="punto justificada"></i>Justificada</span></div>
       </div>
     </div>
 
@@ -157,7 +168,7 @@ function pintarHojaIndividual() {
         <tbody>${filas}</tbody>
       </table>
     </div>` : '<p class="historial-vacio">Sin registros en este mes.</p>'}
-    <p class="hoja-nota">R = retardo. Falta = día laboral (lunes a sábado) sin ninguna checada.</p>
+    <p class="hoja-nota">R = retardo. Falta = día laboral sin ninguna checada. Vacaciones y faltas justificadas no cuentan como falta.</p>
 
     <div class="ri-firmas">
       <div><span></span>Firma del colaborador</div>
@@ -210,6 +221,8 @@ function construirPdfIndividual() {
     [t.horas.toFixed(1), 'Horas', [28, 28, 28]],
     [t.extra.toFixed(1), 'Horas extra', [28, 28, 28]],
   ];
+  if (t.justificadas) kpis.push([String(t.justificadas), 'Justificadas', [106, 63, 176]]);
+  if (t.vacaciones) kpis.push([String(t.vacaciones), 'Vacaciones', [29, 85, 168]]);
   const hueco = 3;
   const anchoKpi = (ancho - 28 - hueco * (kpis.length - 1)) / kpis.length;
   kpis.forEach(([valor, etiqueta, color], i) => {
@@ -232,6 +245,8 @@ function construirPdfIndividual() {
     'a-tiempo': [[227, 244, 234], [21, 122, 61]],
     retardo: [[255, 241, 196], [138, 98, 0]],
     falta: [[253, 227, 227], [215, 25, 31]],
+    vacaciones: [[226, 236, 251], [29, 85, 168]],
+    justificada: [[239, 231, 250], [106, 63, 176]],
   };
   const celda = 8.5;
   const xCal = 14;
@@ -268,7 +283,7 @@ function construirPdfIndividual() {
 
   // Leyenda junto al calendario
   const xLey = xCal + 7 * celda + 10;
-  [['A tiempo', 'a-tiempo'], ['Retardo', 'retardo'], ['Falta', 'falta']].forEach(([txt, est], i) => {
+  [['A tiempo', 'a-tiempo'], ['Retardo', 'retardo'], ['Falta', 'falta'], ['Vacaciones', 'vacaciones'], ['Justificada', 'justificada']].forEach(([txt, est], i) => {
     doc.setFillColor(...colores[est][0]);
     doc.roundedRect(xLey, 70 + i * 7, 4, 4, 1, 1, 'F');
     doc.setTextColor(80, 80, 80);
@@ -292,7 +307,9 @@ function construirPdfIndividual() {
     alternateRowStyles: { fillColor: [248, 248, 248] },
     margin: { left: 14, right: 14 },
     head: [['Día', 'Entrada', 'Comida', 'Salida', 'Horas', 'Notas']],
-    body: R.filas.map((f) => f.falta
+    body: R.filas.map((f) => f.ausencia
+      ? [fechaTexto(f.fecha), { content: (f.ausencia === 'vacaciones' ? 'Vacaciones' : 'Falta justificada') + (f.observaciones ? ' · ' + f.observaciones : ''), colSpan: 5, styles: f.ausencia === 'vacaciones' ? { textColor: [29, 85, 168], fontStyle: 'bold', fillColor: [238, 244, 253] } : { textColor: [106, 63, 176], fontStyle: 'bold', fillColor: [245, 240, 252] } }]
+      : f.falta
       ? [fechaTexto(f.fecha), { content: 'Falta', colSpan: 5, styles: { textColor: [215, 25, 31], fontStyle: 'bold', fillColor: [253, 236, 236] } }]
       : [fechaTexto(f.fecha), f.entrada + (f.retardo ? '  (R)' : ''), f.comida, f.salida, f.horas != null ? f.horas.toFixed(2) : '', f.observaciones]),
     didParseCell: (datos) => {
@@ -300,7 +317,7 @@ function construirPdfIndividual() {
         datos.cell.styles.textColor = [180, 110, 0];
         datos.cell.styles.fontStyle = 'bold';
       }
-      if (datos.section === 'body' && datos.column.index === 5 && datos.cell.raw) {
+      if (datos.section === 'body' && datos.column.index === 5 && datos.cell.raw && typeof datos.cell.raw === 'string') {
         datos.cell.styles.textColor = [150, 90, 0];
       }
     },
@@ -323,7 +340,7 @@ function construirPdfIndividual() {
     doc.setPage(i);
     doc.setFontSize(8);
     doc.setTextColor(140, 140, 140);
-    doc.text('(R) = retardo. Falta = día laboral sin checadas.', 14, alto - 8);
+    doc.text('(R) = retardo. Falta = día laboral sin checadas. Vacaciones y justificadas no cuentan como falta.', 14, alto - 8);
     doc.text(`Página ${i} de ${paginas}`, ancho - 14, alto - 8, { align: 'right' });
   }
   return doc;

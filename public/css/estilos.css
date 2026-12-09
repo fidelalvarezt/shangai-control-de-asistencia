@@ -2483,3 +2483,94 @@ body.reporte-cargando #tablero-reporte, body.reporte-cargando #hoja-reporte { op
 }
 @media (prefers-reduced-motion: reduce) { .d2-sucursal, .d2-persona, .d2-anillo-valor { animation: none; } }
 .d2-nowrap { white-space: nowrap; }
+
+/* ---------- Horario propio, vacaciones y faltas justificadas ---------- */
+.cal-dia.estado-vacaciones { background: #e2ecfb; color: #1d55a8; }
+.cal-dia.estado-justificada { background: #efe7fa; color: #6a3fb0; }
+.punto.vacaciones { background: #9cbdf0; }
+.punto.justificada { background: #c3a8ea; }
+.badge-vacaciones { background: #e2ecfb; color: #1d55a8; }
+.badge-justificada { background: #efe7fa; color: #6a3fb0; }
+.perfil-ausencias-nota { margin: -4px 0 12px; text-align: right; font-size: 13px; color: #6b6b6b; }
+
+#panel-horario-propio, #panel-ausencias { margin-top: 16px; }
+.seg-control { display: flex; background: #f1f0ec; border-radius: 12px; padding: 4px; gap: 4px; }
+.seg-control button { flex: 1; border: none; background: transparent; padding: 11px 8px; border-radius: 9px; font-weight: 700; font-size: 14px; color: #6b6b6b; }
+.seg-control button.activo { background: #1c1c1c; color: #fff; }
+.hp-horas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.hp-horas label, .hp-sub, .hp-minutos label {
+  display: block; font-size: 12px; font-weight: 700; color: #6b6b6b;
+  text-transform: uppercase; letter-spacing: .04em; margin: 0 0 5px;
+}
+.hp-sub { margin-top: 16px; }
+.hp-horas input, #aus-motivo, .hp-minutos input {
+  width: 100%; border: 1.5px solid var(--borde); border-radius: 10px; padding: 11px 12px;
+  font-size: 16px; font-weight: 600; background: #fff; font-family: inherit; color: #1c1c1c;
+}
+.hp-dias { display: flex; gap: 6px; }
+.hp-dia { flex: 1; border: none; padding: 10px 0; border-radius: 9px; font-weight: 800; font-size: 14px; background: #f1f0ec; color: #aaa; }
+.hp-dia.activo { background: #1c1c1c; color: #fff; }
+.hp-switch { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-weight: 600; color: #333; cursor: pointer; }
+.hp-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.hp-switch i { width: 46px; height: 28px; border-radius: 999px; background: #d9d7d1; position: relative; transition: background .15s; flex: none; }
+.hp-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+.hp-switch input:checked + i { background: var(--verde); }
+.hp-switch input:checked + i::after { left: 21px; }
+.hp-minutos { margin-top: 12px; max-width: 180px; }
+.hp-nota { font-size: 13px; color: #6b6b6b; margin: 12px 0 0; line-height: 1.4; }
+.btn-grande { width: 100%; border: none; border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 800; margin-top: 12px; }
+.btn-grande:disabled { opacity: .6; }
+.btn-negro { background: #1c1c1c; color: #fff; }
+.btn-rojo { background: var(--naranja); color: #fff; }
+.btn-borde { background: #fff; color: #1c1c1c; border: 1.5px solid var(--borde); }
+
+.aus-item { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+.aus-item:last-child { border-bottom: none; }
+.aus-ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.aus-ico.vac { background: #e2ecfb; color: #1d55a8; }
+.aus-ico.jus { background: #efe7fa; color: #6a3fb0; }
+.aus-ico.grande { width: 72px; height: 72px; }
+.aus-txt { flex: 1; min-width: 0; }
+.aus-txt b { display: block; font-size: 15px; }
+.aus-txt small { color: #6b6b6b; font-size: 13px; }
+.aus-thumb { width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--borde); overflow: hidden; flex: none; padding: 0; background: #f6f6f4; }
+.aus-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aus-thumb.grande { width: 72px; height: 90px; }
+.aus-thumb-pdf { font-size: 11px; font-weight: 800; color: var(--naranja); }
+.aus-quitar { border: none; background: transparent; color: #b5b3ad; font-size: 24px; line-height: 1; padding: 4px 6px; }
+.aus-detalle { display: flex; gap: 14px; align-items: flex-start; }
+.aus-detalle b { font-size: 16px; }
+.aus-detalle p { margin: 4px 0 0; font-size: 13px; color: #6b6b6b; }
+.aus-detalle .aus-detalle-pie { font-size: 12px; }
+
+.form-ausencia { margin-top: 8px; padding-top: 8px; border-top: 1px solid #f0f0f0; }
+.aus-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.aus-tipo { border: 2px solid var(--borde); border-radius: 14px; padding: 14px 8px; font-weight: 800; font-size: 15px; background: #fff; color: #1c1c1c; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.aus-tipo-ico { width: 30px; height: 30px; background: currentColor; -webkit-mask: var(--icono) center / contain no-repeat; mask: var(--icono) center / contain no-repeat; }
+.aus-tipo-ico.vac { color: #1d55a8; --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/svg%3E"); }
+.aus-tipo-ico.jus { color: #6a3fb0; --icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h4'/%3E%3C/svg%3E"); }
+.aus-tipo.activo[data-tipo="vacaciones"] { border-color: #1d55a8; background: #e2ecfb; color: #1d55a8; }
+.aus-tipo.activo[data-tipo="justificada"] { border-color: #6a3fb0; background: #efe7fa; color: #6a3fb0; }
+.aus-foto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1.5px dashed #b5b3ad; border-radius: 12px; padding: 16px; text-align: center; font-weight: 700; color: #1c1c1c; cursor: pointer; background: #fafaf8; }
+.aus-foto input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.aus-foto img { max-width: 100%; max-height: 260px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.aus-botones { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+
+.visor-foto { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.visor-foto[hidden] { display: none; }
+.visor-foto img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.visor-cerrar { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: none; background: #fff; font-size: 26px; line-height: 1; }
+
+/* Reportes */
+.marca-vacaciones { color: #1d55a8; font-weight: 800; }
+.marca-justificada { color: #6a3fb0; font-weight: 800; }
+.tabla-reporte tr.fila-vacaciones td { background: #eef4fd !important; }
+.tabla-reporte tr.fila-justificada td { background: #f5f0fc !important; }
+.ri-cal-dia.estado-vacaciones { background: #e2ecfb; color: #1d55a8; font-weight: 700; }
+.ri-cal-dia.estado-justificada { background: #efe7fa; color: #6a3fb0; font-weight: 700; }
+.d2-avatar.estado-vacaciones { background: linear-gradient(135deg, #1d55a8, #5b8fe0); --anillo: #cfdff7; }
+.d2-avatar.estado-justificada { background: linear-gradient(135deg, #6a3fb0, #9a72d8); --anillo: #e2d6f5; }
+.d2-avatar.estado-descanso { background: #dcdad4; --anillo: #f0efec; }
+.d2-chip.estado-vacaciones { background: #e2ecfb; color: #1d55a8; }
+.d2-chip.estado-justificada { background: #efe7fa; color: #6a3fb0; }
+.d2-chip.estado-descanso { background: #f1f0ec; color: #8a8a8a; }

@@ -64,8 +64,12 @@ function obtenerIniciales(nombre) {
 async function cargarResumenDelDia() {
   const { inicio, fin } = limitesDelDiaLocal(fechaResumenSeleccionada);
   const idsTecnicos = tecnicosActivos.map((t) => t.id);
-  const registros = await obtenerRegistrosEnRango(idsTecnicos, inicio, fin);
+  const [registros, ausencias] = await Promise.all([
+    obtenerRegistrosEnRango(idsTecnicos, inicio, fin),
+    obtenerAusencias(idsTecnicos, inicio, new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 1)),
+  ]);
   const porTecnico = agruparPorTecnico(registros);
+  const claveDia = formatoFechaISOLocal(inicio);
 
   const filas = tecnicosActivos.map((tecnico) => {
     const registrosDelTecnico = porTecnico[tecnico.id] || [];
@@ -73,7 +77,9 @@ async function cargarResumenDelDia() {
     const horario = horarioDe(tecnico);
     const esRetardo = !!(entrada && horario.hora_entrada
       && esEntradaConRetardo(entrada.ts_servidor, horario.hora_entrada));
-    return { tecnico, entrada, esRetardo, registros: registrosDelTecnico };
+    const ausencia = ausenciaDelDia(ausencias, tecnico.id, claveDia);
+    const laboral = esDiaLaboral(horario, inicio);
+    return { tecnico, entrada, esRetardo, registros: registrosDelTecnico, ausencia, laboral };
   });
 
   // Quien entro mas temprano va arriba; quien todavia no registra, hasta abajo.
@@ -99,6 +105,8 @@ function perteneceASeleccion(tecnico) {
 }
 
 function estadoDeFila(fila) {
+  if (!fila.entrada && fila.ausencia) return { clave: fila.ausencia.tipo, texto: TEXTO_AUSENCIA[fila.ausencia.tipo], detalle: '', nota: fila.ausencia.motivo || '' };
+  if (!fila.entrada && fila.laboral === false) return { clave: 'descanso', texto: 'Descansa', detalle: '', nota: 'Hoy no le toca' };
   if (!fila.entrada) return { clave: 'falta', texto: 'Falta', detalle: '' };
   const tipos = new Set(fila.registros.map((r) => r.tipo));
   const hora = formatoHora(fila.entrada.ts_servidor);
@@ -116,26 +124,28 @@ function bloqueSucursal(nombre, sucursal, filas, indice = 0) {
   const presentes = filas.filter((f) => f.entrada).length;
   const aTiempo = filas.filter((f) => f.entrada && !f.esRetardo).length;
   const retardos = filas.filter((f) => f.entrada && f.esRetardo).length;
-  const faltan = filas.length - presentes;
-  const pct = filas.length ? Math.round((presentes / filas.length) * 100) : 0;
+  const fuera = filas.filter((f) => !f.entrada && (f.ausencia || f.laboral === false)).length;
+  const faltan = filas.length - presentes - fuera;
+  const esperados = filas.length - fuera;
+  const pct = esperados ? Math.round((presentes / esperados) * 100) : 0;
   const horario = sucursal && sucursal.hora_entrada
     ? `${formatoHoraTexto(sucursal.hora_entrada)} – ${sucursal.hora_salida ? formatoHoraTexto(sucursal.hora_salida) : '--'}`
     : '';
   const acento = sucursal ? ACENTOS_SUCURSAL[indice % ACENTOS_SUCURSAL.length] : 'gris';
 
-  const orden = { retardo: 0, falta: 1, comida: 2, 'a-tiempo': 3, salio: 4 };
+  const orden = { retardo: 0, falta: 1, comida: 2, 'a-tiempo': 3, salio: 4, justificada: 5, vacaciones: 6, descanso: 7 };
   const filasOrdenadas = filas
     .map((f) => ({ f, e: estadoDeFila(f) }))
     .sort((a, b) => orden[a.e.clave] - orden[b.e.clave] || a.f.tecnico.nombre.localeCompare(b.f.tecnico.nombre));
 
-  const iconos = { 'a-tiempo': '✓', retardo: '⏰', falta: '✕', comida: '🍽', salio: '👋' };
+  const iconos = { 'a-tiempo': '✓', retardo: '⏰', falta: '✕', comida: '🍽', salio: '👋', vacaciones: '☀', justificada: '📄', descanso: '–' };
   const personas = filasOrdenadas.length
     ? filasOrdenadas.map(({ f, e }, i) => `
         <a href="/admin/tecnico.html?id=${f.tecnico.id}" class="d2-persona" style="--i:${i}">
           <span class="d2-avatar estado-${e.clave}">${escaparHtml(obtenerIniciales(f.tecnico.nombre))}</span>
           <span class="d2-persona-texto">
             <strong>${escaparHtml(f.tecnico.nombre)}</strong>
-            <small>${e.detalle ? 'Entró ' + e.detalle : 'Sin checar hoy'}</small>
+            <small>${e.detalle ? 'Entró ' + e.detalle : e.nota ? escaparHtml(e.nota) : 'Sin checar hoy'}</small>
           </span>
           <span class="d2-chip estado-${e.clave}"><i aria-hidden="true">${iconos[e.clave]}</i>${e.texto === 'Salio' ? 'Salió' : e.texto}</span>
         </a>`).join('')
@@ -159,7 +169,7 @@ function bloqueSucursal(nombre, sucursal, filas, indice = 0) {
         </div>
         <div class="d2-anillo-caja" title="${pct}% presentes">
           ${anillo}
-          <div class="d2-anillo-texto"><strong>${presentes}</strong><span>de ${filas.length}</span></div>
+          <div class="d2-anillo-texto"><strong>${presentes}</strong><span>de ${esperados}</span></div>
         </div>
       </header>
       <div class="d2-kpis">

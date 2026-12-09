@@ -73,10 +73,70 @@ function sucursalDelRegistro(lat, lng, precision) {
   return mejor;
 }
 
-// Horario que le toca a una persona: el de su sucursal si lo tiene, si no el
-// general de la empresa. Regresa el mismo formato que configuracion_empresa,
+// Horario que le toca a una persona: su horario propio si lo tiene; si no, el de
+// su sucursal; si no, el general de la empresa. Regresa el mismo formato que configuracion_empresa,
 // mas usa_comida y la sucursal.
 function horarioDe(persona) {
+  const base = horarioBaseDe(persona);
+  base.dias_laborales = DIAS_LABORALES_DEFAULT;
+  base.propio = false;
+  if (persona && persona.horario_propio && persona.hora_entrada_propia) {
+    base.hora_entrada = persona.hora_entrada_propia;
+    base.hora_salida = persona.hora_salida_propia || base.hora_salida;
+    base.horas_jornada = Number(persona.horas_jornada_propia) || base.horas_jornada;
+    base.usa_comida = !!persona.usa_comida_propia;
+    base.minutos_comida = persona.minutos_comida_propia ?? base.minutos_comida;
+    if (Array.isArray(persona.dias_laborales)) base.dias_laborales = persona.dias_laborales.map(Number);
+    base.propio = true;
+  }
+  return base;
+}
+
+// Columnas del horario propio de cada persona (tabla perfiles).
+const COLUMNAS_HORARIO_PROPIO = 'horario_propio, hora_entrada_propia, hora_salida_propia, horas_jornada_propia, usa_comida_propia, minutos_comida_propia, dias_laborales';
+// Lunes a sabado (0 = domingo).
+const DIAS_LABORALES_DEFAULT = [1, 2, 3, 4, 5, 6];
+
+// Agrega a "persona" los datos de su horario propio (si la base aun no los tiene, no pasa nada).
+async function completarHorarioPropio(persona) {
+  if (!persona || !persona.id) return persona;
+  const { data, error } = await supabaseCliente.from('perfiles').select(COLUMNAS_HORARIO_PROPIO).eq('id', persona.id).maybeSingle();
+  if (!error && data) Object.assign(persona, data);
+  return persona;
+}
+
+// ¿Le toca trabajar ese dia? (segun su horario: el propio o lunes a sabado)
+function esDiaLaboral(horario, fecha) {
+  const dias = horario && Array.isArray(horario.dias_laborales) ? horario.dias_laborales : DIAS_LABORALES_DEFAULT;
+  return dias.includes(fecha.getDay());
+}
+
+// Vacaciones y faltas justificadas de varias personas que tocan el rango [inicio, fin).
+async function obtenerAusencias(idsTecnicos, inicio, fin) {
+  if (!idsTecnicos || idsTecnicos.length === 0) return [];
+  let consulta = supabaseCliente
+    .from('ausencias')
+    .select('id, tecnico_id, tipo, desde, hasta, motivo, foto_path, creado_por, creado_en')
+    .in('tecnico_id', idsTecnicos)
+    .order('desde', { ascending: false });
+  if (inicio) consulta = consulta.gte('hasta', formatoFechaISOLocal(inicio));
+  if (fin) consulta = consulta.lt('desde', formatoFechaISOLocal(fin));
+  const { data, error } = await consulta;
+  if (error) {
+    console.error('Error al leer vacaciones/justificantes:', error);
+    return [];
+  }
+  return data || [];
+}
+
+// La ausencia (vacaciones o justificada) que cubre el dia "clave" (aaaa-mm-dd), o null.
+function ausenciaDelDia(ausencias, tecnicoId, clave) {
+  return (ausencias || []).find((a) => (!tecnicoId || a.tecnico_id === tecnicoId) && a.desde <= clave && a.hasta >= clave) || null;
+}
+
+const TEXTO_AUSENCIA = { vacaciones: 'Vacaciones', justificada: 'Justificada' };
+
+function horarioBaseDe(persona) {
   const general = configuracionEmpresaCache || { hora_entrada: null, hora_salida: null, horas_jornada: 8 };
   const sucursal = persona && persona.sucursal_id
     ? sucursalesCache.find((s) => s.id === persona.sucursal_id) || null
